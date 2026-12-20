@@ -1,0 +1,23 @@
+name: Thử AI tìm web (tạm)
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          K: ${{ secrets.AI_API_KEY }}
+        run: |
+          K=$(echo "$K" | tr -d '[:space:]')
+          cat > /tmp/b.json <<'J'
+          {"model":"claude-opus-5-5","max_tokens":8000,"output_config":{"effort":"low"},
+           "tools":[{"type":"web_search_20260318","name":"web_search","max_uses":3}],
+           "messages":[{"role":"user","content":"Kim ngạch xuất khẩu của Việt Nam sang Mỹ và Trung Quốc năm 2025 là bao nhiêu? Trả lời ngắn, có nguồn."}]}
+          J
+          for H in "Authorization: Bearer $K" "x-api-key: $K"; do
+            echo "== auth: ${H%%:*}"
+            curl -s -m 240 -o /tmp/r.json -w 'HTTP %{http_code}\n' https://aikeygiare.id.vn/v1/messages \
+              -H "$H" -H 'anthropic-version: 2023-06-01' -H 'content-type: application/json' --data @/tmp/b.json
+            jq -c '{type, stop_reason, model, err: .error, blocks: [.content[]?.type], usage: .usage}' /tmp/r.json 2>/dev/null | cut -c1-600
+            jq -r '[.content[]? | select(.type=="text") | .text] | join("") | .[0:500]' /tmp/r.json 2>/dev/null
+            jq -r '[.content[]? | select(.type=="web_search_tool_result") | .content[]? | .url] | .[0:5] | join("\n")' /tmp/r.json 2>/dev/null
+          done
