@@ -128,9 +128,11 @@ article h1{font:700 calc(var(--rs) + 7px)/1.25 var(--sys);letter-spacing:-.3px;m
 .loading{color:var(--mute);padding:40px 0;text-align:center}
 .save[aria-pressed=true]{color:var(--red)}
 .save[aria-pressed=true] svg{fill:currentColor}
-.fab{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));z-index:3;display:none;align-items:center;gap:6px;height:46px;padding:0 18px 0 14px;border:0;border-radius:999px;background:var(--red);color:#fff;font-weight:700;font-size:calc(15px*var(--z));box-shadow:0 6px 20px rgb(0 0 0/.25)}
+.fab{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));z-index:6;display:flex;align-items:center;gap:6px;height:46px;opacity:0;pointer-events:none;transform:translate3d(0,24px,0);transition:opacity .2s,transform .2s;will-change:transform,opacity;padding:0 18px 0 14px;border:0;border-radius:999px;background:var(--red);color:#fff;font-weight:700;font-size:calc(15px*var(--z));box-shadow:0 6px 20px rgb(0 0 0/.25)}
 .fab svg{width:18px;height:18px}
-.fab.on{display:flex}
+.fab.on{opacity:1;pointer-events:auto;transform:translate3d(0,0,0)}
+.rbar .ai{color:var(--red)}
+.rbar .ai svg{width:19px;height:19px}
 .sheet{position:absolute;left:0;right:0;bottom:0;z-index:4;max-height:72%;display:flex;flex-direction:column;background:var(--bg);border-radius:18px 18px 0 0;box-shadow:0 -8px 30px rgb(0 0 0/.22);transform:translateY(105%);transition:transform .25s ease;padding-bottom:env(safe-area-inset-bottom)}
 .sheet.on{transform:none}
 .sh-head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 4px 18px;font-size:calc(17px*var(--z))}
@@ -192,6 +194,7 @@ article h1{font:700 calc(var(--rs) + 7px)/1.25 var(--sys);letter-spacing:-.3px;m
 <div id="reader" aria-hidden="true">
   <div class="rbar">
     <button class="back" id="rBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>Tin</button>
+    <button class="icon ai" id="rAI2" aria-label="Tóm tắt ý chính" hidden><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.8 5.4L19 9l-5.2 1.6L12 16l-1.8-5.4L5 9l5.2-1.6zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z"/></svg></button>
     <button class="icon txt" id="rSmall" aria-label="Chữ nhỏ hơn">A−</button>
     <button class="icon txt" id="rBig" aria-label="Chữ lớn hơn">A+</button>
     <button class="icon save" id="rSave" aria-label="Lưu bài"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg></button>
@@ -423,6 +426,7 @@ $('#rSave').addEventListener('click', () => toggleSave(R.id, $('#rSave')));
 $('#rScroll').addEventListener('scroll', e => {
   const s = e.target, p = s.scrollTop / Math.max(1, s.scrollHeight - s.clientHeight);
   $('#prog').style.width = (p * 100).toFixed(1) + '%';
+  if (R.art && !$('#rAI').classList.contains('on') && !$('#aiSheet').classList.contains('on')) syncFab();
 }, { passive: true });
 
 // Vuốt sang phải để quay lại
@@ -446,7 +450,7 @@ $('#rScroll').addEventListener('scroll', e => {
 const bulHtml = b => `<ul class="bul">${b.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
 function showTop(b) { const t = $('#aiTop'); if (t) t.innerHTML = `<div class="aibox"><b>Ý chính · AI tóm tắt</b>${bulHtml(b)}</div>`; }
 // Nút nổi chỉ phụ thuộc 1 chỗ: có bài đọc được và bảng ý chính đang đóng
-function syncFab() { $('#rAI').classList.toggle('on', !!R.art && !$('#aiSheet').classList.contains('on')); }
+function syncFab() { $('#rAI').classList.toggle('on', !!R.art && !$('#aiSheet').classList.contains('on')); $('#rAI2').hidden = !R.art; }
 function openSheet() { $('#aiSheet').classList.add('on'); $('#aiSheet').setAttribute('aria-hidden', 'false'); syncFab(); }
 function closeSheet() { document.activeElement?.blur?.(); $('#aiSheet').classList.remove('on'); $('#aiSheet').setAttribute('aria-hidden', 'true'); syncFab(); }
 function askPass(msg) {
@@ -479,6 +483,7 @@ async function summarize() {
   }
 }
 $('#rAI').addEventListener('click', summarize);
+$('#rAI2').addEventListener('click', summarize);
 $('#aiOut').addEventListener('focusout', e => { if (e.target.id === 'aiPassIn') setTimeout(() => { if (R.el.classList.contains('open')) { scrollTo(0, R.y || 0); R.el.scrollTop = 0; } }, 60); });
 $('#aiClose').addEventListener('click', closeSheet);
 $('#aiOut').addEventListener('click', e => {
