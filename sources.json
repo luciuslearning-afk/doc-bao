@@ -1,0 +1,33 @@
+{
+  "_huong_dan": "Muốn thêm/bớt báo: sửa danh sách dưới đây. Mỗi mục là 1 link RSS, 'cat' là tên chuyên mục hiện trong app.",
+  "sources": [
+    {
+      "name": "VnExpress",
+      "feeds": [
+        { "cat": "Mới nhất",  "url": "https://vnexpress.net/rss/tin-moi-nhat.rss" },
+        { "cat": "Thời sự",   "url": "https://vnexpress.net/rss/thoi-su.rss" },
+        { "cat": "Thế giới",  "url": "https://vnexpress.net/rss/the-gioi.rss" },
+        { "cat": "Kinh doanh","url": "https://vnexpress.net/rss/kinh-doanh.rss" },
+        { "cat": "Thể thao",  "url": "https://vnexpress.net/rss/the-thao.rss" },
+        { "cat": "Giải trí",  "url": "https://vnexpress.net/rss/giai-tri.rss" },
+        { "cat": "Pháp luật", "url": "https://vnexpress.net/rss/phap-luat.rss" },
+        { "cat": "Sức khỏe",  "url": "https://vnexpress.net/rss/suc-khoe.rss" },
+        { "cat": "Công nghệ", "url": "https://vnexpress.net/rss/so-hoa.rss" }
+      ]
+    },
+    {
+      "name": "Tuổi Trẻ",
+      "feeds": [
+        { "cat": "Mới nhất",  "url": "https://tuoitre.vn/rss/tin-moi-nhat.rss" },
+        { "cat": "Thời sự",   "url": "https://tuoitre.vn/rss/thoi-su.rss" },
+        { "cat": "Thế giới",  "url": "https://tuoitre.vn/rss/the-gioi.rss" },
+        { "cat": "Kinh doanh","url": "https://tuoitre.vn/rss/kinh-doanh.rss" },
+        { "cat": "Thể thao",  "url": "https://tuoitre.vn/rss/the-thao.rss" },
+        { "cat": "Giải trí",  "url": "https://tuoitre.vn/rss/giai-tri.rss" },
+        { "cat": "Pháp luật", "url": "https://tuoitre.vn/rss/phap-luat.rss" },
+        { "cat": "Sức khỏe",  "url": "https://tuoitre.vn/rss/suc-khoe.rss" },
+        { "cat": "Công nghệ", "url": "https://tuoitre.vn/rss/nhip-song-so.rss" }
+      ]
+    }
+  ]
+}
