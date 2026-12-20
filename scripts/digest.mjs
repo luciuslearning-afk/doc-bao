@@ -69,7 +69,7 @@ async function callOpenAI(cfg, system, user) {
           method: 'POST',
           headers: { Authorization: 'Bearer ' + apiKey(), 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            model, max_tokens: 8000, temperature: 0.3,
+            model, max_tokens: 32000, temperature: 0.3,
             ...(jsonMode ? { response_format: { type: 'json_object' } } : {}),
             messages: [{ role: 'system', content: system + ' ' + shape }, { role: 'user', content: user }],
           }),
@@ -83,9 +83,16 @@ async function callOpenAI(cfg, system, user) {
           if (res.status === 400 && jsonMode) continue;                  // thử lại không có response_format
           break;                                                         // sang model kế tiếp
         }
-        const c = body.choices?.[0];
-        if (c?.finish_reason === 'length') { why = `${model}: hết max_tokens`; break; }
-        return { text: c?.message?.content || '', model: body.model || model, inTok: body.usage?.prompt_tokens, outTok: body.usage?.completion_tokens };
+        const c = body.choices?.[0], text = c?.message?.content || '';
+        const r = { text, model: body.model || model, inTok: body.usage?.prompt_tokens, outTok: body.usage?.completion_tokens };
+        if (c?.finish_reason === 'length') {
+          // Bị cắt: vẫn dùng nếu JSON đã trọn vẹn, không thì thử model khác
+          try { parseJson(text); return r; } catch {}
+          why = `${model}: hết max_tokens (vào ${r.inTok}, ra ${r.outTok}, nội dung ${text.length} ký tự)`;
+          console.log('Lỗi AI', why); break;
+        }
+        if (!text) { why = `${model}: trả về rỗng`; console.log('Lỗi AI', why); break; }
+        return r;
       } catch (e) { why = `${model}: ${e.message}`; console.log('Lỗi AI', why); break; }
     }
   }
