@@ -1,0 +1,14 @@
+{
+  "name": "doc-bao",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "fetch": "node scripts/fetch.mjs",
+    "digest": "node scripts/digest.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "@mozilla/readability": "^0.6.0",
+    "jsdom": "^26.0.0"
+  }
+}

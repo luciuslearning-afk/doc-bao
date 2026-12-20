@@ -1,1 +1,5 @@
 site/news.json
+site/digest.json
+site/a/
+cache/
+node_modules/

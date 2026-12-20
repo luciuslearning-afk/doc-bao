@@ -6,6 +6,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      force_digest:
+        description: 'Tóm tắt AI lại ngay (bỏ qua hẹn giờ)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -14,11 +19,12 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build-deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -27,7 +33,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+      - run: npm ci
+      # Giữ bài đã tải và bản tóm tắt giữa các lần chạy
+      - uses: actions/cache@v4
+        with:
+          path: cache
+          key: news-cache-${{ github.run_id }}
+          restore-keys: news-cache-
       - run: node scripts/fetch.mjs
+      - run: node scripts/digest.mjs
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          FORCE_DIGEST: ${{ inputs.force_digest && '1' || '' }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

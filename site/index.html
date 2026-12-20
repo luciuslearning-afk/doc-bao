@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Đọc báo</title>
-<meta name="description" content="Đọc tin VnExpress và Tuổi Trẻ trong một app gọn, có chuyên mục, tìm kiếm và lưu bài.">
+<meta name="robots" content="noindex,nofollow">
+<meta name="description" content="Tin chính trong ngày do AI tóm tắt và dòng tin VnExpress, Tuổi Trẻ, đọc ngay trong app.">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -16,73 +17,154 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Noto+Serif:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Noto+Serif:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#111);--card:light-dark(#f4f4f2,#1c1c1c);--ink:light-dark(#141414,#f1f1ef);--mute:light-dark(#6b6b6b,#9a9a96);--line:light-dark(#e6e6e3,#2a2a2a);--red:light-dark(#c8102e,#ff5a6e);--chip:light-dark(#141414,#f1f1ef);--chipink:light-dark(#fff,#111)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111);--card:light-dark(#f4f4f2,#1c1c1c);--ink:light-dark(#141414,#f1f1ef);--mute:light-dark(#6b6b6b,#9a9a96);--line:light-dark(#e8e8e5,#272727);--red:light-dark(#c8102e,#ff5a6e);--redbg:light-dark(#fbeaed,#3a1a20);--chip:light-dark(#141414,#f1f1ef);--chipink:light-dark(#fff,#111);--rs:18px;--top:env(safe-area-inset-top)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Be Vietnam Pro",system-ui,-apple-system,sans-serif;overflow-x:clip}
+body.lock{overflow:hidden}
 button,input{font:inherit;color:inherit}
-header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+button{cursor:pointer}
 .wrap{max-width:760px;margin:0 auto;padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
-.top{display:flex;align-items:center;gap:10px;padding-block:10px 6px}
-h1{margin:0;font:700 30px/1.05 "Noto Serif",Georgia,serif;letter-spacing:-.5px;flex:1}
+
+/* Header */
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line);padding-top:var(--top)}
+.top{display:flex;align-items:center;gap:8px;padding-block:8px 4px}
+h1{margin:0;font:700 28px/1.05 "Noto Serif",Georgia,serif;letter-spacing:-.5px;flex:1}
 h1 span{color:var(--red)}
-.icon{width:44px;height:44px;border-radius:50%;border:0;background:var(--card);display:grid;place-items:center;cursor:pointer}
+.icon{width:42px;height:42px;border-radius:50%;border:0;background:var(--card);display:grid;place-items:center;flex:none}
 .icon svg{width:20px;height:20px}
 .icon.spin svg{animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .row{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-block:6px;margin-inline:-16px;padding-inline:16px}
 .row::-webkit-scrollbar{display:none}
-.chip{flex:none;border:1px solid var(--line);background:transparent;border-radius:999px;padding:0 14px;height:36px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.chip{flex:none;border:1px solid var(--line);background:transparent;border-radius:999px;padding:0 14px;height:34px;font-size:14px;font-weight:600;white-space:nowrap}
 .chip[aria-pressed=true]{background:var(--chip);color:var(--chipink);border-color:var(--chip)}
-.tabs{gap:20px;padding-block:2px 0}
-.tab{flex:none;border:0;background:none;padding:8px 0 10px;font-size:15px;font-weight:600;color:var(--mute);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+.tabs{gap:20px;padding-block:0}
+.tab{flex:none;border:0;background:none;padding:8px 0 9px;font-size:15px;font-weight:600;color:var(--mute);border-bottom:3px solid transparent;white-space:nowrap}
 .tab[aria-selected=true]{color:var(--ink);border-color:var(--red)}
-.search{display:none;padding-block:4px 10px}
+.search{display:none;padding-block:2px 8px}
 .search.on{display:block}
 .search input{width:100%;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:16px}
-.meta-line{font-size:13px;color:var(--mute);padding-block:12px 4px;display:flex;justify-content:space-between;gap:8px}
-main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
-.hero{display:block;color:inherit;text-decoration:none;padding-block:8px 18px;border-bottom:1px solid var(--line)}
-.hero .pic{aspect-ratio:16/10;border-radius:14px;overflow:hidden;background:var(--card);margin-bottom:12px}
-.hero h2{font:700 25px/1.2 "Noto Serif",Georgia,serif;margin:0 0 8px;letter-spacing:-.2px}
-.hero p{margin:0 0 10px;color:var(--mute);font-size:15px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.item{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:14px;padding-block:16px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
-.item.nopic{grid-template-columns:minmax(0,1fr)}
-.item h3{margin:0 0 6px;font-size:16.5px;line-height:1.35;font-weight:600;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.item .pic{aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--card);align-self:start}
-.pic img{width:100%;height:100%;object-fit:cover;display:block}
-.by{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)}
-.src{font-weight:700;color:var(--red)}
-.save{margin-left:auto;border:0;background:none;width:40px;height:32px;display:grid;place-items:center;cursor:pointer;color:var(--mute);margin-block:-6px;margin-right:-10px}
-.save svg{width:19px;height:19px}
+#ptr{height:0;overflow:hidden;display:grid;place-items:center;color:var(--mute);font-size:13px;transition:height .2s}
+main{padding-bottom:calc(48px + env(safe-area-inset-bottom))}
+.status{font-size:13px;color:var(--mute);padding-block:10px 2px;display:flex;justify-content:space-between;gap:8px}
+.newpill{color:var(--red);font-weight:700}
+
+/* Tin chính (AI) */
+.digest{margin:8px 0 4px;padding:14px 14px 4px;border-radius:18px;background:var(--card)}
+.dg-head{display:flex;align-items:baseline;gap:8px;justify-content:space-between}
+.dg-head h2{margin:0;font:700 20px/1.15 "Noto Serif",Georgia,serif}
+.dg-head small{color:var(--mute);font-size:12.5px;white-space:nowrap}
+.dg-over{margin:4px 0 2px;color:var(--mute);font-size:14px;line-height:1.45}
+.story{display:block;width:100%;text-align:start;border:0;background:none;padding:11px 0;border-top:1px solid var(--line)}
+.story:first-of-type{border-top:0}
+.st-cat{font-size:12px;font-weight:700;color:var(--red)}
+.st-src{font-size:12px;color:var(--mute);font-weight:500}
+.story .h{display:block;margin:1px 0 3px;font:700 16.5px/1.3 "Noto Serif",Georgia,serif}
+.story .p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:0 0 6px;font-size:14px;line-height:1.45;color:light-dark(#3a3a3a,#c9c9c5)}
+.refs{display:flex;flex-wrap:wrap;gap:6px}
+.ref{font-size:12.5px;font-weight:600;border-radius:999px;padding:3px 10px;background:var(--bg);border:1px solid var(--line)}
+.dg-more{width:100%;height:44px;border:0;background:none;color:var(--red);font-weight:700;border-top:1px solid var(--line)}
+.dg-note{font-size:13px;color:var(--mute);padding:12px 0}
+
+/* Dòng tin */
+.group{position:sticky;top:var(--hh,150px);z-index:2;background:var(--bg);font-size:12.5px;font-weight:700;color:var(--mute);padding:14px 0 6px;border-bottom:1px solid var(--line)}
+.item{display:grid;grid-template-columns:46px minmax(0,1fr);gap:10px;width:100%;text-align:start;border:0;background:none;padding:11px 0;border-bottom:1px solid var(--line);align-items:start}
+.pics .item.hasimg{grid-template-columns:46px minmax(0,1fr) 84px}
+.time{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;padding-top:2px;position:relative}
+.item.new .time::after{content:"";position:absolute;right:6px;top:9px;width:7px;height:7px;border-radius:50%;background:var(--red)}
+.item .h{display:block;margin:0 0 3px;font-size:16px;line-height:1.38;font-weight:600}
+.pics .item .h{display:block;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.by{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:12.5px;color:var(--mute)}
+.src{font-weight:700}
+.tag{color:var(--red);background:var(--redbg);border-radius:5px;padding:0 6px;font-weight:700}
+.thumb{display:none}
+.pics .thumb{display:block;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--card)}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.read .h{color:var(--mute);font-weight:500}
+.seen{display:flex;align-items:center;gap:10px;color:var(--red);font-size:12.5px;font-weight:700;padding:12px 0 2px}
+.seen::before,.seen::after{content:"";flex:1;height:1px;background:var(--red);opacity:.4}
+.empty{text-align:center;color:var(--mute);padding:60px 20px}
+#sentinel{height:1px}
+
+/* Đọc bài */
+#reader{position:fixed;inset:0;z-index:20;background:var(--bg);transform:translateX(102%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility 0s .28s;display:flex;flex-direction:column}
+#reader.open{transform:none;visibility:visible;transition:transform .28s cubic-bezier(.2,.8,.2,1);box-shadow:-10px 0 30px rgb(0 0 0/.12)}
+#reader.drag{transition:none}
+.rbar{display:flex;align-items:center;gap:6px;padding:calc(var(--top) + 6px) max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left));border-bottom:1px solid var(--line);position:relative}
+.rbar .back{display:flex;align-items:center;gap:2px;border:0;background:none;height:42px;padding:0 10px 0 2px;font-weight:600;color:var(--red);font-size:16px;margin-right:auto}
+.rbar .back svg{width:24px;height:24px}
+.rbar .icon{width:40px;height:40px;background:none}
+.rbar .txt{font:700 15px/1 "Noto Serif",serif}
+#prog{position:absolute;left:0;bottom:-1px;height:2px;background:var(--red);width:0}
+.rscroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+article{max-width:680px;margin:0 auto;padding:18px max(18px,env(safe-area-inset-left)) calc(40px + env(safe-area-inset-bottom))}
+.aibox{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:14.5px;line-height:1.5}
+.aibox b{display:block;font-size:12px;color:var(--red)}
+.also{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--mute);margin-bottom:12px}
+.also button{border:1px solid var(--line);background:none;border-radius:999px;padding:4px 10px;font-size:13px;font-weight:600}
+.also button[aria-pressed=true]{background:var(--chip);color:var(--chipink);border-color:var(--chip)}
+.rmeta{font-size:13px;color:var(--mute);margin-bottom:8px}
+.rmeta b{color:var(--red)}
+article h1{font:700 calc(var(--rs) + 9px)/1.2 "Noto Serif",Georgia,serif;letter-spacing:-.2px;margin:0 0 14px;flex:none}
+.lead{font:600 calc(var(--rs) - 0px)/1.55 "Be Vietnam Pro",sans-serif;margin:0 0 16px}
+.body{font:400 var(--rs)/1.7 "Noto Serif",Georgia,serif}
+.body p{margin:0 0 1em}
+.body h2,.body h3,.body h4{font:700 calc(var(--rs) + 1px)/1.35 "Be Vietnam Pro",sans-serif;margin:1.4em 0 .6em}
+.body figure{margin:1.2em -18px}
+.body img{width:100%;height:auto;display:block;background:var(--card);margin:1em 0}
+.body figure img{margin:0}
+.body figcaption,.body figcaption p{font:13.5px/1.5 "Be Vietnam Pro",sans-serif;color:var(--mute);padding:6px 18px 0;margin:0}
+.body blockquote{margin:1em 0;padding-left:14px;border-left:3px solid var(--red);font-style:italic}
+.body table{width:100%;border-collapse:collapse;font-size:.85em;display:block;overflow-x:auto}
+.body td,.body th{border:1px solid var(--line);padding:6px}
+.rfoot{border-top:1px solid var(--line);margin-top:24px;padding-top:16px;display:grid;gap:10px}
+.btn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;border-radius:12px;border:1px solid var(--line);background:none;font-weight:600;color:inherit;text-decoration:none;padding:8px 14px;text-align:center}
+.next{text-align:start;justify-content:flex-start;background:var(--card);border:0;display:block}
+.next small{display:block;color:var(--mute);font-weight:600;font-size:12.5px}
+.next span{font:700 16px/1.35 "Noto Serif",serif}
+.loading{color:var(--mute);padding:40px 0;text-align:center}
 .save[aria-pressed=true]{color:var(--red)}
 .save[aria-pressed=true] svg{fill:currentColor}
-.read h2,.read h3{color:var(--mute);font-weight:500}
-.empty{text-align:center;color:var(--mute);padding:60px 20px}
-.more{display:block;width:100%;height:48px;margin-top:18px;border-radius:12px;border:1px solid var(--line);background:none;font-weight:600;cursor:pointer}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
-@media(prefers-reduced-motion:reduce){.icon.spin svg{animation:none}}
+@media(prefers-reduced-motion:reduce){#reader{transition:none}.icon.spin svg{animation:none}}
 </style>
 </head>
 <body>
-<header>
+<header id="hdr">
   <div class="wrap">
     <div class="top">
       <h1>Đọc<span>.</span>báo</h1>
+      <button class="icon" id="btnMode" aria-label="Bật/tắt ảnh"></button>
       <button class="icon" id="btnSearch" aria-label="Tìm kiếm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
       <button class="icon" id="btnReload" aria-label="Tải tin mới"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></button>
     </div>
-    <div class="search" id="searchBox"><input id="q" type="search" placeholder="Tìm trong tin đã tải…" autocomplete="off" enterkeyhint="search"></div>
+    <div class="search" id="searchBox"><input id="q" type="search" placeholder="Tìm tin (gõ không dấu cũng được)…" autocomplete="off" enterkeyhint="search"></div>
     <div class="row" id="srcRow"></div>
     <div class="row tabs" id="catRow" role="tablist"></div>
   </div>
 </header>
+<div id="ptr">Thả ra để tải tin mới</div>
 <main class="wrap">
-  <div class="meta-line"><span id="updated">Đang tải tin…</span><span id="count"></span></div>
+  <div class="status"><span id="updated">Đang tải tin…</span><span id="count"></span></div>
+  <section id="digest"></section>
   <div id="list"></div>
+  <div id="sentinel"></div>
 </main>
+
+<div id="reader" aria-hidden="true">
+  <div class="rbar">
+    <button class="back" id="rBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>Tin</button>
+    <button class="icon txt" id="rSmall" aria-label="Chữ nhỏ hơn">A−</button>
+    <button class="icon txt" id="rBig" aria-label="Chữ lớn hơn">A+</button>
+    <button class="icon save" id="rSave" aria-label="Lưu bài"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg></button>
+    <div id="prog"></div>
+  </div>
+  <div class="rscroll" id="rScroll"><article id="rBody"></article></div>
+</div>
+
 <script>
 {
 const $ = s => document.querySelector(s);
@@ -91,11 +173,18 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} }
 };
-const PAGE = 40;
+const ICON_PIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>';
+const ICON_LIST = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
+const PAGE = 60;
+
 let data = { items: [], sources: [], cats: [] };
-let state = { src: store.get('src', 'all'), cat: store.get('cat', 'Mới nhất'), q: '', shown: PAGE };
-let saved = store.get('saved', {});      // link -> item
+let digest = null;
+let state = { src: store.get('src', 'all'), cat: store.get('cat', 'Mới nhất'), q: '', shown: PAGE, pics: store.get('pics', false), dgOpen: false };
+let saved = store.get('saved', {});
 let read = new Set(store.get('read', []));
+let seenTop = store.get('seenTop', null);     // tin mới nhất ở lần xem trước
+let storyOf = new Map();                       // id bài -> số thứ tự tin chính
+let current = [];                              // danh sách đang hiện, để "Tin tiếp theo"
 
 const ago = iso => {
   if (!iso) return '';
@@ -104,28 +193,89 @@ const ago = iso => {
   if (m < 60) return m + ' phút trước';
   const h = Math.round(m / 60);
   if (h < 24) return h + ' giờ trước';
-  const d = new Date(iso);
-  return d.toLocaleDateString('vi-VN', { day: 'numeric', month: 'numeric' }) + ' ' + d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  return Math.round(h / 24) + ' ngày trước';
 };
+const hhmm = iso => iso ? new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
 const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
+const bucket = iso => {
+  if (!iso) return 'Không rõ giờ';
+  const d = new Date(iso), h = (Date.now() - d) / 36e5, today = new Date(); today.setHours(0, 0, 0, 0);
+  if (h < 1) return 'Trong 1 giờ qua';
+  if (h < 3) return '1–3 giờ trước';
+  if (h < 6) return '3–6 giờ trước';
+  if (d >= today) return 'Sớm hơn hôm nay';
+  if (d >= today - 864e5) return 'Hôm qua';
+  return 'Cũ hơn';
+};
+const byId = id => data.items.find(i => i.id === id) || Object.values(saved).find(i => i.id === id);
 
-const starSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>';
-
+/* ---------- Danh sách ---------- */
 function filtered() {
   let items = state.src === 'saved' ? Object.values(saved).sort((a, b) => (b.savedAt || '').localeCompare(a.savedAt || '')) : data.items;
   if (state.src !== 'all' && state.src !== 'saved') items = items.filter(i => i.source === state.src);
-  if (state.src !== 'saved' && state.cat) items = items.filter(i => i.cats.includes(state.cat));
+  if (state.src !== 'saved' && state.cat && !state.q) items = items.filter(i => i.cats.includes(state.cat));
   if (state.q) { const q = norm(state.q); items = items.filter(i => norm(i.title + ' ' + i.summary).includes(q)); }
   return items;
 }
+const isNew = i => seenTop && i.date && i.date > seenTop;
 
-function card(i, n) {
-  const pic = i.image ? `<div class="pic"><img src="${esc(i.image)}" alt="" loading="${n < 3 ? 'eager' : 'lazy'}" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></div>` : '';
-  const by = `<div class="by"><span class="src">${esc(i.source)}</span><span>${esc(ago(i.date))}</span><button class="save" data-save="${esc(i.link)}" aria-pressed="${!!saved[i.link]}" aria-label="Lưu bài">${starSvg}</button></div>`;
-  const cls = read.has(i.link) ? ' read' : '';
-  if (n === 0 && i.image && !state.q)
-    return `<a class="hero${cls}" href="${esc(i.link)}" target="_blank" rel="noopener" data-link="${esc(i.link)}">${pic}<h2>${esc(i.title)}</h2><p>${esc(i.summary)}</p>${by}</a>`;
-  return `<a class="item${i.image ? '' : ' nopic'}${cls}" href="${esc(i.link)}" target="_blank" rel="noopener" data-link="${esc(i.link)}"><div><h3>${esc(i.title)}</h3>${by}</div>${pic}</a>`;
+function row(i) {
+  const st = storyOf.get(i.id);
+  const cls = ['item', i.image ? 'hasimg' : '', read.has(i.id) ? 'read' : '', isNew(i) ? 'new' : ''].join(' ');
+  return `<button class="${cls}" data-open="${esc(i.id)}">
+    <span class="time">${esc(hhmm(i.date))}</span>
+    <span><span class="h">${esc(i.title)}</span><span class="by"><span class="src">${esc(i.source)}</span>${st !== undefined ? '<span class="tag">Tin chính</span>' : ''}${state.src === 'saved' ? `<span>${esc(ago(i.date))}</span>` : ''}</span></span>
+    ${i.image ? `<span class="thumb">${state.pics ? `<img src="${esc(i.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>` : ''}
+  </button>`;
+}
+
+function renderList() {
+  const items = filtered();
+  current = items;
+  document.body.classList.toggle('pics', state.pics);
+  const list = $('#list');
+  if (!items.length) {
+    list.innerHTML = `<div class="empty">${state.src === 'saved' ? 'Chưa lưu bài nào. Khi đọc bài, bấm biểu tượng dấu trang để lưu đọc sau (đọc được cả khi mất mạng).' : state.q ? 'Không tìm thấy tin phù hợp.' : 'Chưa có tin ở mục này.'}</div>`;
+    $('#count').textContent = '';
+    return;
+  }
+  let html = '', last = '', seenMark = false;
+  const grouped = state.src !== 'saved' && !state.q;
+  items.slice(0, state.shown).forEach(i => {
+    if (!seenMark && seenTop && grouped && !isNew(i) && items[0] && isNew(items[0])) { html += '<div class="seen">Bạn đã xem đến đây</div>'; seenMark = true; }
+    if (grouped) { const b = bucket(i.date); if (b !== last) { html += `<div class="group">${b}</div>`; last = b; } }
+    html += row(i);
+  });
+  list.innerHTML = html;
+  const nNew = items.filter(isNew).length;
+  $('#count').innerHTML = nNew ? `<span class="newpill">${nNew} tin mới</span> · ${items.length} tin` : items.length + ' tin';
+}
+
+/* ---------- Tin chính (AI) ---------- */
+function renderDigest() {
+  const box = $('#digest');
+  const show = !state.q && state.src !== 'saved' && state.cat === (data.cats[0] || 'Mới nhất');
+  if (!show) { box.innerHTML = ''; return; }
+  if (!digest?.stories?.length) {
+    box.innerHTML = `<div class="digest"><div class="dg-head"><h2>Tin chính hôm nay</h2></div><p class="dg-note">Chưa có bản tóm tắt AI. Thêm khoá ANTHROPIC_API_KEY vào GitHub để bật (xem README).</p></div>`;
+    return;
+  }
+  const stories = digest.stories.filter(s => state.src === 'all' || s.refs.some(r => r.source === state.src));
+  const n = state.dgOpen ? stories.length : Math.min(5, stories.length);
+  box.innerHTML = `<div class="digest">
+    <div class="dg-head"><h2>Tin chính hôm nay</h2><small>AI tóm tắt · ${esc(ago(digest.updated))}</small></div>
+    ${digest.overview ? `<p class="dg-over">${esc(digest.overview)}</p>` : ''}
+    ${stories.slice(0, n).map(s => {
+      const k = digest.stories.indexOf(s);
+      const bySrc = {}; s.refs.forEach(r => bySrc[r.source] = (bySrc[r.source] || 0) + 1);
+      return `<button class="story" data-story="${k}">
+        <span class="st-cat">${esc(s.cat)} <span class="st-src">· ${Object.entries(bySrc).map(([src, c]) => esc(src) + (c > 1 ? ' (' + c + ')' : '')).join(', ')}</span></span>
+        <span class="h">${esc(s.title)}</span>
+        <span class="p">${esc(s.summary)}</span>
+      </button>`;
+    }).join('')}
+    ${stories.length > 5 ? `<button class="dg-more" id="dgMore">${state.dgOpen ? 'Thu gọn' : `Xem thêm ${stories.length - 5} tin chính`}</button>` : ''}
+  </div>`;
 }
 
 function renderChrome() {
@@ -135,20 +285,16 @@ function renderChrome() {
   $('#catRow').style.display = cats.length ? '' : 'none';
   $('#catRow').innerHTML = cats.map(c => `<button class="tab" role="tab" data-cat="${esc(c)}" aria-selected="${state.cat === c}">${esc(c)}</button>`).join('');
   $('#catRow [aria-selected=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  $('#btnMode').innerHTML = state.pics ? ICON_LIST : ICON_PIC;
+  $('#btnMode').setAttribute('aria-label', state.pics ? 'Ẩn ảnh, xem gọn' : 'Hiện ảnh');
+  requestAnimationFrame(() => document.documentElement.style.setProperty('--hh', $('#hdr').offsetHeight + 'px'));
 }
 
-function render() {
-  const items = filtered();
-  const list = $('#list');
-  if (!items.length) {
-    list.innerHTML = `<div class="empty">${state.src === 'saved' ? 'Chưa lưu bài nào. Bấm biểu tượng dấu trang ở mỗi tin để lưu.' : state.q ? 'Không tìm thấy tin phù hợp.' : 'Chưa có tin ở mục này.'}</div>`;
-  } else {
-    list.innerHTML = items.slice(0, state.shown).map(card).join('') +
-      (items.length > state.shown ? `<button class="more" id="more">Xem thêm (${items.length - state.shown} tin)</button>` : '');
-  }
-  $('#count').textContent = items.length ? items.length + ' tin' : '';
+function renderAll() {
+  storyOf = new Map();
+  digest?.stories?.forEach((s, k) => s.refs.forEach(r => storyOf.set(r.id, k)));
+  renderChrome(); renderDigest(); renderList(); setUpdated();
 }
-
 function setUpdated() {
   $('#updated').textContent = data.updated ? 'Cập nhật ' + ago(data.updated) : 'Chưa có dữ liệu';
 }
@@ -156,54 +302,157 @@ function setUpdated() {
 async function load(manual) {
   const b = $('#btnReload'); b.classList.add('spin');
   try {
-    const r = await fetch('news.json?t=' + Date.now(), { cache: 'no-store' });
-    if (!r.ok) throw new Error(r.status);
-    data = await r.json();
-    store.set('cache', data);
+    const [n, d] = await Promise.all([
+      fetch('news.json?t=' + Date.now(), { cache: 'no-store' }).then(r => { if (!r.ok) throw r.status; return r.json(); }),
+      fetch('digest.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
+    ]);
+    data = n; digest = d || digest;
+    store.set('cache', data); if (d) store.set('digest', d);
     if (!data.cats.includes(state.cat)) state.cat = data.cats[0];
     if (state.src !== 'all' && state.src !== 'saved' && !data.sources.includes(state.src)) state.src = 'all';
     if (manual) state.shown = PAGE;
-    renderChrome(); render(); setUpdated();
-  } catch (e) {
-    if (!data.items.length) $('#updated').textContent = 'Không tải được tin — kiểm tra mạng rồi bấm tải lại';
-    else $('#updated').textContent = 'Đang offline · ' + $('#updated').textContent;
+    renderAll();
+  } catch {
+    $('#updated').textContent = data.items.length ? 'Đang offline · tin lúc ' + hhmm(data.updated) : 'Không tải được tin, kiểm tra mạng rồi bấm tải lại';
   } finally { b.classList.remove('spin'); }
 }
 
+/* ---------- Đọc bài ---------- */
+const R = { el: $('#reader'), id: null, story: null };
+let rs = store.get('rs', 18);
+const setRs = v => { rs = Math.max(15, Math.min(26, v)); document.documentElement.style.setProperty('--rs', rs + 'px'); store.set('rs', rs); };
+setRs(rs);
+
+async function openArticle(id, storyIdx, push = true) {
+  const meta = byId(id) || digest?.stories?.[storyIdx]?.refs.find(r => r.id === id);
+  if (!meta) return;
+  R.id = id; R.story = storyIdx ?? null;
+  read.add(id); store.set('read', [...read].slice(-2000));
+  $('#rSave').setAttribute('aria-pressed', !!saved[id]);
+  const story = R.story !== null ? digest?.stories?.[R.story] : null;
+  const also = story && story.refs.length > 1 ? `<div class="also">Các bài cùng chuyện: ${story.refs.map(r => `<button data-also="${esc(r.id)}" aria-pressed="${r.id === id}">${esc(r.source)} · ${esc(hhmm(r.date))}</button>`).join('')}</div>` : '';
+  const ai = story ? `<div class="aibox"><b>Tin chính · AI tóm tắt</b>${esc(story.summary)}</div>` : '';
+  const head = `${ai}${also}<div class="rmeta"><b>${esc(meta.source)}</b> · ${esc(ago(meta.date))}<span id="rmin"></span></div><h1>${esc(meta.title)}</h1>`;
+  const body = $('#rBody');
+  body.innerHTML = head + '<div class="loading">Đang tải bài…</div>';
+  $('#rScroll').scrollTop = 0; $('#prog').style.width = '0';
+  if (!R.el.classList.contains('open')) {
+    R.el.classList.add('open'); R.el.setAttribute('aria-hidden', 'false'); document.body.classList.add('lock');
+    if (push) history.pushState({ reader: 1 }, '');
+  }
+  let a = null;
+  if (meta.full) { try { const r = await fetch('a/' + id + '.json'); if (r.ok) a = await r.json(); } catch {} }
+  if (R.id !== id) return;
+  const nextIdx = current.findIndex(i => i.id === id);
+  const next = story ? null : current[nextIdx + 1];
+  const foot = `<div class="rfoot">
+    ${next ? `<button class="btn next" data-next="${esc(next.id)}"><small>Tin tiếp theo</small><span>${esc(next.title)}</span></button>` : ''}
+    <a class="btn" href="${esc(meta.link)}" target="_blank" rel="noopener">Xem bài gốc trên ${esc(meta.source)} ↗</a>
+  </div>`;
+  if (a) {
+    body.innerHTML = head + (a.lead ? `<p class="lead">${esc(a.lead)}</p>` : '') + `<div class="body">${a.html}</div>` + foot;
+    $('#rmin').textContent = ' · ' + Math.max(1, Math.round(a.words / 230)) + ' phút đọc';
+  } else {
+    const sum = meta.summary || '';
+    body.innerHTML = head + `<p class="lead">${esc(sum)}</p><p class="rmeta">Bài này chưa có bản đọc trong app (bài video hoặc mới đăng). Mở bài gốc để xem đầy đủ.</p>` + foot;
+  }
+}
+function closeReader() {
+  R.el.classList.remove('open'); R.el.setAttribute('aria-hidden', 'true'); document.body.classList.remove('lock');
+  R.id = null; renderList();
+}
+addEventListener('popstate', () => { if (R.el.classList.contains('open')) closeReader(); });
+$('#rBack').addEventListener('click', () => history.state?.reader ? history.back() : closeReader());
+$('#rSmall').addEventListener('click', () => setRs(rs - 1));
+$('#rBig').addEventListener('click', () => setRs(rs + 1));
+$('#rSave').addEventListener('click', () => toggleSave(R.id, $('#rSave')));
+$('#rScroll').addEventListener('scroll', e => {
+  const s = e.target, p = s.scrollTop / Math.max(1, s.scrollHeight - s.clientHeight);
+  $('#prog').style.width = (p * 100).toFixed(1) + '%';
+}, { passive: true });
+
+// Vuốt sang phải để quay lại
+{
+  let x0 = 0, y0 = 0, dx = 0, on = false, lockDir = null;
+  R.el.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; dx = 0; on = true; lockDir = null; }, { passive: true });
+  R.el.addEventListener('touchmove', e => {
+    if (!on) return;
+    const t = e.touches[0], ddx = t.clientX - x0, ddy = t.clientY - y0;
+    if (!lockDir && (Math.abs(ddx) > 10 || Math.abs(ddy) > 10)) lockDir = Math.abs(ddx) > Math.abs(ddy) * 1.3 && ddx > 0 ? 'x' : 'y';
+    if (lockDir !== 'x' || e.target.closest('table')) return;
+    dx = Math.max(0, ddx); R.el.classList.add('drag'); R.el.style.transform = `translateX(${dx}px)`;
+  }, { passive: true });
+  R.el.addEventListener('touchend', () => {
+    on = false; R.el.classList.remove('drag'); R.el.style.transform = '';
+    if (lockDir === 'x' && dx > 90) $('#rBack').click();
+  });
+}
+
+function toggleSave(id, btn) {
+  if (!id) return;
+  if (saved[id]) delete saved[id];
+  else {
+    const it = byId(id); if (!it) return;
+    saved[id] = { ...it, savedAt: new Date().toISOString() };
+    if (it.full) fetch('a/' + id + '.json').catch(() => {});   // service worker giữ lại để đọc offline
+  }
+  store.set('saved', saved);
+  btn?.setAttribute('aria-pressed', !!saved[id]);
+}
+
+/* ---------- Sự kiện ---------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('button,a');
+  const t = e.target.closest('button');
   if (!t) return;
-  if (t.dataset.save !== undefined) {
-    e.preventDefault(); e.stopPropagation();
-    const link = t.dataset.save;
-    if (saved[link]) delete saved[link];
-    else { const it = data.items.find(i => i.link === link) || saved[link]; if (it) saved[link] = { ...it, savedAt: new Date().toISOString() }; }
-    store.set('saved', saved);
-    t.setAttribute('aria-pressed', !!saved[link]);
-    if (state.src === 'saved') render();
-    return;
-  }
-  if (t.dataset.link) {
-    read.add(t.dataset.link);
-    store.set('read', [...read].slice(-1500));
-    setTimeout(() => t.classList.add('read'), 400);
-    return;
-  }
-  if (t.dataset.src) { state.src = t.dataset.src; state.shown = PAGE; store.set('src', state.src); renderChrome(); render(); scrollTo(0, 0); return; }
-  if (t.dataset.cat) { state.cat = t.dataset.cat; state.shown = PAGE; store.set('cat', state.cat); renderChrome(); render(); scrollTo(0, 0); return; }
-  if (t.id === 'more') { state.shown += PAGE; render(); return; }
+  const d = t.dataset;
+  if (d.open) return openArticle(d.open);
+  if (d.story !== undefined) { const s = digest.stories[+d.story]; const first = s.refs.find(r => r.full) || s.refs[0]; return openArticle(first.id, +d.story); }
+  if (d.also) return openArticle(d.also, R.story, false);
+  if (d.next) return openArticle(d.next, null, false);
+  if (d.src) { state.src = d.src; state.shown = PAGE; store.set('src', state.src); renderAll(); scrollTo(0, 0); return; }
+  if (d.cat) { state.cat = d.cat; state.shown = PAGE; store.set('cat', state.cat); renderAll(); scrollTo(0, 0); return; }
+  if (t.id === 'dgMore') { state.dgOpen = !state.dgOpen; renderDigest(); }
 });
 $('#btnReload').addEventListener('click', () => load(true));
+$('#btnMode').addEventListener('click', () => { state.pics = !state.pics; store.set('pics', state.pics); renderChrome(); renderList(); });
 $('#btnSearch').addEventListener('click', () => {
   const box = $('#searchBox'); box.classList.toggle('on');
-  if (box.classList.contains('on')) $('#q').focus(); else { $('#q').value = ''; state.q = ''; render(); }
+  if (box.classList.contains('on')) $('#q').focus(); else { $('#q').value = ''; state.q = ''; renderDigest(); renderList(); }
+  renderChrome();
 });
-$('#q').addEventListener('input', e => { state.q = e.target.value.trim(); state.shown = PAGE; render(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+$('#q').addEventListener('input', e => { state.q = e.target.value.trim(); state.shown = PAGE; renderDigest(); renderList(); });
+
+// Cuộn tới đâu hiện thêm tới đó
+new IntersectionObserver(es => {
+  if (es[0].isIntersecting && current.length > state.shown) { state.shown += PAGE; renderList(); }
+}, { rootMargin: '800px' }).observe($('#sentinel'));
+
+// Kéo xuống ở đầu trang để tải tin mới
+{
+  let y0 = null, dy = 0; const ptr = $('#ptr');
+  addEventListener('touchstart', e => { y0 = scrollY <= 0 && !R.el.classList.contains('open') ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+  addEventListener('touchmove', e => {
+    if (y0 === null) return; dy = e.touches[0].clientY - y0;
+    if (dy > 0) { ptr.style.transition = 'none'; ptr.style.height = Math.min(60, dy / 2.2) + 'px'; ptr.textContent = dy > 140 ? 'Thả ra để tải tin mới' : 'Kéo xuống để tải tin mới'; }
+  }, { passive: true });
+  addEventListener('touchend', () => {
+    if (y0 === null) return; ptr.style.transition = ''; ptr.style.height = '0';
+    if (dy > 140) load(true); y0 = null;
+  });
+}
+
+// Đánh dấu "đã xem tới đây" khi rời app
+const markSeen = () => { const top = data.items[0]?.date; if (top) store.set('seenTop', top); };
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) markSeen();
+  else { seenTop = store.get('seenTop', seenTop); if (Date.now() - Date.parse(data.updated || 0) > 5 * 60e3) load(); else renderList(); }
+});
+addEventListener('pagehide', markSeen);
 setInterval(setUpdated, 60000);
 
 const cached = store.get('cache', null);
-if (cached?.items) { data = cached; if (!data.cats.includes(state.cat)) state.cat = data.cats[0]; renderChrome(); render(); setUpdated(); }
+digest = store.get('digest', null);
+if (cached?.items) { data = cached; if (!data.cats.includes(state.cat)) state.cat = data.cats[0]; renderAll(); }
 load();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
