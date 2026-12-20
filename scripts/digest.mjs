@@ -132,6 +132,7 @@ async function callClaude(cfg, system, user) {
   return { text: res.content.filter(b => b.type === 'text').map(b => b.text).join(''), model: res.model, inTok: res.usage.input_tokens, outTok: res.usage.output_tokens };
 }
 
+const CAT_ALIAS = { 'Chứng khoán': 'Kinh doanh', 'Thời sự': 'Xã hội', 'Pháp luật': 'Xã hội', 'Sức khỏe': 'Khoa học', 'Thế giới': 'Chính trị' };
 export { lastSlot };
 async function main() {
   const cfg = JSON.parse(await readFile(new URL('sources.json', ROOT), 'utf8')).ai || {};
@@ -156,18 +157,23 @@ async function main() {
   const vnDay = t => new Date(t + 7 * 3600e3).toISOString().slice(0, 10);
   const today = vnDay(Date.now());
   const kept = (prev?.stories || []).map(s => ({ ...s, first: s.first || prev.updated }))
-    .filter(s => vnDay(Date.parse(s.first)) === today);
+    .filter(s => vnDay(Date.parse(s.first)) === today)
+    .map(s => ({ ...s, cat: CAT_ALIAS[s.cat] || s.cat }));
   const already = kept.length
     ? ` Các tin chính ĐÃ ĐĂNG trước đó hôm nay (KHÔNG chọn lại; chỉ chọn lại nếu có diễn biến mới thật quan trọng): ${kept.map(s => '«' + s.title + '»').join('; ')}. ` +
       `Hãy chọn tối đa ${n} sự kiện MỚI chưa có trong danh sách đó; nếu không đủ tin mới đáng kể thì trả ít hơn, có thể trả danh sách rỗng. tong_quan vẫn tóm gọn cả ngày.`
     : '';
+  // Chuyên mục riêng cho tin chính, theo thứ tự ưu tiên của người đọc
+  const DCATS = 'Công nghệ (AI, phần mềm, thiết bị, internet, viễn thông), Khoa học (nghiên cứu, y tế, sức khỏe, môi trường, vũ trụ), ' +
+    'Kinh doanh (kinh tế, tài chính, chứng khoán, doanh nghiệp, bất động sản), Xã hội (đời sống, giáo dục, pháp luật, giao thông, tai nạn, thời tiết), ' +
+    'Chính trị (chính trị trong nước, quốc tế, ngoại giao, quân sự, xung đột), Thể thao, Giải trí';
   const system =
     'Bạn là biên tập viên tin tức tiếng Việt. Từ danh sách bài báo được cho (mỗi dòng: [id] báo · chuyên mục · tiêu đề — tóm tắt), ' +
     `chọn ${n} sự kiện quan trọng nhất trong ngày đối với người đọc Việt Nam, xếp từ quan trọng nhất. ` +
     'Gộp các bài cùng nói về một sự kiện (kể cả khác báo) vào một mục và liệt kê đủ id của chúng. ' +
-    'Ưu tiên tin được nhiều bài/nhiều báo đưa, tin thời sự, kinh tế, thế giới có tác động lớn; tránh tin giải trí vụn vặt trừ khi thật nổi bật. ' +
+    'Ưu tiên tin được nhiều bài/nhiều báo đưa và có tác động lớn; người đọc quan tâm nhất tới Công nghệ, rồi Khoa học, Kinh doanh, Xã hội, Chính trị; tránh tin giải trí vụn vặt trừ khi thật nổi bật. ' +
     'Chỉ dùng thông tin có trong danh sách, không suy đoán thêm. Viết trung tính, rõ ràng, tiếng Việt có dấu; bài tiếng Anh (CNBC, The Verge, Ars Technica…) cũng tóm tắt bằng tiếng Việt. ' +
-    `chu_de chọn trong: ${news.cats.join(', ')}.` + already;
+    `chu_de chọn đúng tên một nhóm trong: ${DCATS}.` + already;
   const user = `Thời điểm: ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}\n\n${lines}`;
 
   if (provider === 'openai') {                       // chẩn đoán khoá mà không in ra khoá
@@ -192,7 +198,7 @@ async function main() {
     const refs = [...new Set(t.ids)].map(id => byId.get(id)).filter(Boolean)
       .sort((a, b) => (b.full || 0) - (a.full || 0) || (b.date || '').localeCompare(a.date || ''));
     return {
-      title: String(t.tieu_de), summary: String(t.tom_tat), cat: String(t.chu_de), first: now, updated: now,
+      title: String(t.tieu_de), summary: String(t.tom_tat), cat: (c => CAT_ALIAS[c] || c)(String(t.chu_de).replace(/\s*\(.*$/, '').trim()), first: now, updated: now,
       image: refs.find(r => r.image)?.image || '',
       refs: refs.map(r => ({ id: r.id, source: r.source, title: r.title, link: r.link, date: r.date, full: r.full || 0, summary: r.summary })),
     };

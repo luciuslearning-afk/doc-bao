@@ -57,9 +57,12 @@ main{padding-bottom:calc(48px + env(safe-area-inset-bottom))}
 .dg-head h2{margin:0;font:700 calc(19px*var(--z))/1.2 var(--sys);letter-spacing:-.2px}
 .dg-head small{color:var(--mute);font-size:calc(12.5px*var(--z));white-space:nowrap}
 .dg-over{margin:4px 0 2px;color:var(--mute);font-size:calc(15px*var(--z));line-height:1.3333}
-.cards{display:flex;align-items:flex-start;gap:10px;overflow-x:auto;overflow-y:hidden;transition:height .25s ease;scroll-snap-type:x mandatory;scroll-padding-inline:16px;padding:10px 16px 4px;margin:0 -16px;scrollbar-width:none;overscroll-behavior-x:contain}
-.cards::-webkit-scrollbar{display:none}
-.card{flex:0 0 86%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;text-align:start;border:0;border-radius:18px;background:var(--card);padding:14px 16px 12px;color:inherit}
+.deck{position:relative;margin-top:10px;touch-action:pan-y;transition:height .22s ease;user-select:none;-webkit-user-select:none}
+.card{position:absolute;left:0;right:0;top:0;display:flex;flex-direction:column;text-align:start;border:0;border-radius:18px;background:var(--card);padding:14px 16px 12px;color:inherit;will-change:transform;-webkit-tap-highlight-color:transparent}
+.card.back{transform:translateY(9px) scale(.95);opacity:.55;overflow:hidden;pointer-events:none}
+.card.front{z-index:2;box-shadow:0 1px 2px rgb(0 0 0/.06)}
+.card.fly{transition:transform .24s ease,opacity .24s ease}
+.card.settle{transition:transform .2s ease}
 .card .top2{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .st-cat{font-size:calc(12px*var(--z));font-weight:700;color:var(--red)}
 .st-new{font-size:calc(11px*var(--z));font-weight:700;color:#fff;background:var(--red);border-radius:5px;padding:1px 6px}
@@ -68,10 +71,13 @@ main{padding-bottom:calc(48px + env(safe-area-inset-bottom))}
 .card .p{display:block;margin:0 0 10px;font-size:calc(15px*var(--z));line-height:1.4;color:light-dark(#3a3a3a,#c9c9c5)}
 .card .ft{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px solid var(--line);font-size:calc(12.5px*var(--z));color:var(--mute)}
 .card .ft b{color:var(--red);white-space:nowrap}
-.dg-nav{display:flex;align-items:center;justify-content:center;gap:5px;padding:8px 0 2px;min-height:14px}
-.dg-nav i{width:6px;height:6px;border-radius:3px;background:var(--line);transition:width .2s,background .2s}
-.dg-nav i.on{width:18px;background:var(--red)}
-.dg-count{font-size:calc(12px*var(--z));color:var(--mute);font-weight:600;font-variant-numeric:tabular-nums}
+.card.done{align-items:center;justify-content:center;text-align:center;gap:10px;padding:26px 16px}
+.card.done .h{margin:0}
+.dg-nav{display:flex;align-items:center;justify-content:center;gap:14px;padding:16px 0 2px}
+.dg-nav button{width:40px;height:34px;border-radius:10px;border:0;background:var(--card);font-size:18px;font-weight:700;color:var(--ink)}
+.dg-nav button:disabled{opacity:.35}
+.dg-count{font-size:calc(13px*var(--z));color:var(--mute);font-weight:600;font-variant-numeric:tabular-nums;min-width:64px;text-align:center}
+.dg-again{border:0;background:var(--redbg);color:var(--red);font-weight:700;border-radius:999px;padding:8px 16px}
 
 /* Dòng tin */
 .group{position:sticky;top:var(--hh,150px);z-index:2;background:var(--bg);font-size:calc(12.5px*var(--z));font-weight:700;color:var(--mute);padding:14px 0 6px;border-bottom:1px solid var(--line)}
@@ -297,6 +303,22 @@ function renderList() {
 }
 
 /* ---------- Tin chính (AI) ---------- */
+// Tin chính dạng thẻ: chưa xem lên trước, rồi theo đợt tóm tắt mới nhất, trong đợt theo chuyên mục ưu tiên
+const CAT_ORDER = ['Công nghệ', 'Khoa học', 'Kinh doanh', 'Xã hội', 'Chính trị'];
+const CAT_ALIAS = { 'Chứng khoán': 'Kinh doanh', 'Thời sự': 'Xã hội', 'Pháp luật': 'Xã hội', 'Sức khỏe': 'Khoa học', 'Thế giới': 'Chính trị' };
+const catOf = s => CAT_ALIAS[s.cat] || s.cat;
+const catRank = s => { const i = CAT_ORDER.indexOf(catOf(s)); return i < 0 ? CAT_ORDER.length : i; };
+const storyKey = s => s.refs[0]?.id || s.title;
+let dgSeen = store.get('dgSeen', {});                     // khoá tin -> lúc xem
+const isSeen = s => { const t = dgSeen[storyKey(s)]; return !!t && t >= (s.updated || s.first || ''); };
+function markStorySeen(s) {
+  if (!s || isSeen(s)) return;
+  dgSeen[storyKey(s)] = new Date().toISOString();
+  const keys = Object.keys(dgSeen); if (keys.length > 400) keys.sort((a, b) => dgSeen[a] < dgSeen[b] ? -1 : 1).slice(0, keys.length - 400).forEach(k => delete dgSeen[k]);
+  store.set('dgSeen', dgSeen);
+}
+let deck = { list: [], i: 0 };
+
 function renderDigest() {
   const box = $('#digest');
   const show = !state.q && state.src !== 'saved' && state.cat === (data.cats[0] || 'Mới nhất');
@@ -306,35 +328,85 @@ function renderDigest() {
     return;
   }
   const stories = digest.stories.filter(s => state.src === 'all' || s.refs.some(r => r.source === state.src));
-  const newest = stories.length ? hhmm(stories[0].first || digest.updated) : '';
-  const batches = new Set(stories.map(s => hhmm(s.first || digest.updated))).size;
-  const dots = stories.length <= 12;
+  const keep = deck.list.length && deck.src === state.src && deck.at === digest.updated;   // vẽ lại cùng dữ liệu: giữ vị trí
+  if (!keep) {
+    deck.list = stories.map((s, k) => ({ s, k, seen: isSeen(s) }))
+      .sort((a, b) => a.seen - b.seen || (b.s.first || '').localeCompare(a.s.first || '') || catRank(a.s) - catRank(b.s) || a.k - b.k)
+      .map(x => x.s);
+    deck.i = 0; deck.src = state.src; deck.at = digest.updated;
+  }
   box.innerHTML = `<div class="digest">
     <div class="dg-head"><h2>Tin chính hôm nay</h2><small>AI tóm tắt · ${esc(ago(digest.updated))}</small></div>
     ${digest.overview ? `<p class="dg-over">${esc(digest.overview)}</p>` : ''}
-    <div class="cards" id="cards">${stories.map(s => {
-      const k = digest.stories.indexOf(s), b = hhmm(s.first || digest.updated);
-      const bySrc = {}; s.refs.forEach(r => bySrc[r.source] = (bySrc[r.source] || 0) + 1);
-      return `<button class="card" data-story="${k}">
-        <span class="top2"><span class="st-cat">${esc(s.cat)}</span>${batches > 1 && b === newest ? '<span class="st-new">Mới</span>' : ''}<span class="st-time">${esc(b)}</span></span>
-        <span class="h">${esc(s.title)}</span>
-        <span class="p">${esc(s.summary)}</span>
-        <span class="ft"><span>${Object.entries(bySrc).map(([src, c]) => esc(src) + (c > 1 ? ' (' + c + ')' : '')).join(', ')}</span><b>Đọc bài ›</b></span>
-      </button>`;
-    }).join('')}</div>
-    <div class="dg-nav" id="dgNav">${dots ? stories.map((_, j) => `<i${j === 0 ? ' class="on"' : ''}></i>`).join('') : `<span class="dg-count">1 / ${stories.length}</span>`}</div>
+    <div class="deck" id="deck"></div>
+    <div class="dg-nav"><button id="dgPrev" aria-label="Tin trước">‹</button><span class="dg-count" id="dgCount"></span><button id="dgNext" aria-label="Tin sau">›</button></div>
   </div>`;
-  const cards = $('#cards'), nav = $('#dgNav');
-  const idx = () => { const c = cards.children[0]; return c ? Math.round(cards.scrollLeft / (c.offsetWidth + 10)) : 0; };
-  const mark = () => {
-    const i = Math.min(stories.length - 1, idx()); state.dgIdx = i;
-    const cur = cards.children[i]; if (cur) cards.style.height = cur.offsetHeight + 14 + 'px';   // khung co theo thẻ đang xem
-    if (dots) [...nav.children].forEach((d, j) => d.classList.toggle('on', j === i));
-    else nav.firstElementChild.textContent = `${i + 1} / ${stories.length}`;
+  drawDeck();
+  bindDeck();
+}
+function cardHtml(s, cls) {
+  if (!s) return `<div class="card done ${cls}"><span class="h">Đã xem hết ${deck.list.length} tin chính</span><span class="dg-note" style="padding:0">Tin mới sẽ có ở lần tóm tắt kế tiếp.</span><button class="dg-again" id="dgAgain">Xem lại từ đầu</button></div>`;
+  const k = digest.stories.indexOf(s);
+  const bySrc = {}; s.refs.forEach(r => bySrc[r.source] = (bySrc[r.source] || 0) + 1);
+  return `<button class="card ${cls}" data-story="${k}">
+    <span class="top2"><span class="st-cat">${esc(catOf(s))}</span>${isSeen(s) ? '' : '<span class="st-new">Mới</span>'}<span class="st-time">${esc(hhmm(s.first || digest.updated))}</span></span>
+    <span class="h">${esc(s.title)}</span>
+    <span class="p">${esc(s.summary)}</span>
+    <span class="ft"><span>${Object.entries(bySrc).map(([src, c]) => esc(src) + (c > 1 ? ' (' + c + ')' : '')).join(', ')}</span><b>Đọc bài ›</b></span>
+  </button>`;
+}
+function drawDeck() {
+  const el = $('#deck'); if (!el) return;
+  const n = deck.list.length, i = deck.i;
+  el.innerHTML = (i + 1 <= n ? cardHtml(deck.list[i + 1], 'back') : '') + cardHtml(deck.list[i], 'front');
+  const front = el.querySelector('.front'), back = el.querySelector('.back');
+  if (back) back.style.height = front.offsetHeight + 'px';
+  el.style.height = front.offsetHeight + (back ? 9 : 0) + 'px';
+  $('#dgCount').textContent = i < n ? `${i + 1} / ${n}` : `${n} / ${n}`;
+  $('#dgPrev').disabled = i === 0; $('#dgNext').disabled = i >= n;
+}
+function stepDeck(dir) {                                   // dir 1: thẻ sau, -1: thẻ trước
+  const n = deck.list.length, to = deck.i + dir;
+  if (to < 0 || to > n) return false;
+  const front = $('#deck .front'); if (!front) return false;
+  if (dir > 0) markStorySeen(deck.list[deck.i]);
+  if (dir > 0) {
+    const w = front.offsetWidth;
+    front.classList.add('fly');
+    front.style.transform = `translate3d(${-w - 40}px,0,0) rotate(-8deg)`; front.style.opacity = '0';
+    setTimeout(() => { deck.i = to; drawDeck(); }, 230);
+  } else { deck.i = to; drawDeck(); const f = $('#deck .front'); f.style.transform = 'translate3d(-110%,0,0) rotate(-8deg)'; f.offsetWidth; f.classList.add('fly'); f.style.transform = ''; }
+  return true;
+}
+function bindDeck() {
+  const el = $('#deck');
+  let x0 = 0, y0 = 0, dx = 0, lock = null, id = null, moved = false;
+  el.addEventListener('pointerdown', e => {
+    if (!e.target.closest('.front')) return;
+    x0 = e.clientX; y0 = e.clientY; dx = 0; lock = null; id = e.pointerId; moved = false;
+  });
+  el.addEventListener('pointermove', e => {
+    if (e.pointerId !== id) return;
+    const ddx = e.clientX - x0, ddy = e.clientY - y0;
+    if (!lock && (Math.abs(ddx) > 8 || Math.abs(ddy) > 8)) { lock = Math.abs(ddx) > Math.abs(ddy) ? 'x' : 'y'; if (lock === 'x') el.setPointerCapture?.(id); }
+    if (lock !== 'x') return;
+    moved = true; dx = ddx;
+    const f = el.querySelector('.front'); f.classList.remove('settle', 'fly');
+    const atEdge = (dx > 0 && deck.i === 0) || (dx < 0 && deck.i >= deck.list.length);
+    f.style.transform = `translate3d(${atEdge ? dx / 4 : dx}px,0,0) rotate(${(atEdge ? dx / 4 : dx) / 22}deg)`;
+  });
+  const end = e => {
+    if (e.pointerId !== id) return; id = null;
+    if (lock !== 'x') return;
+    const f = el.querySelector('.front');
+    if (dx < -70 && stepDeck(1)) return;
+    if (dx > 70 && deck.i > 0) { f.style.transform = ''; stepDeck(-1); return; }
+    f.classList.add('settle'); f.style.transform = '';
   };
-  cards.addEventListener('scroll', () => requestAnimationFrame(mark), { passive: true });
-  if (state.dgIdx && cards.children[state.dgIdx]) cards.scrollLeft = state.dgIdx * (cards.children[0].offsetWidth + 10);
-  mark();
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  el.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+  $('#dgPrev').addEventListener('click', () => stepDeck(-1));
+  $('#dgNext').addEventListener('click', () => stepDeck(1));
 }
 
 function renderChrome() {
@@ -525,7 +597,8 @@ document.addEventListener('click', e => {
   if (!t) return;
   const d = t.dataset;
   if (d.open) return openArticle(d.open);
-  if (d.story !== undefined) { const s = digest.stories[+d.story]; const first = s.refs.find(r => r.full) || s.refs[0]; return openArticle(first.id, +d.story); }
+  if (t.id === 'dgAgain') { deck.i = 0; drawDeck(); return; }
+  if (d.story !== undefined) { const s = digest.stories[+d.story]; markStorySeen(s); const first = s.refs.find(r => r.full) || s.refs[0]; return openArticle(first.id, +d.story); }
   if (d.also) return openArticle(d.also, R.story, false);
   if (d.next) return openArticle(d.next, null, false);
   if (d.src) { state.src = d.src; state.shown = PAGE; store.set('src', state.src); renderAll(); scrollTo(0, 0); return; }
@@ -584,7 +657,7 @@ new IntersectionObserver(es => {
 // Kéo xuống ở đầu trang để tải tin mới
 {
   let y0 = null, dy = 0; const ptr = $('#ptr');
-  addEventListener('touchstart', e => { y0 = scrollY <= 0 && !R.el.classList.contains('open') ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+  addEventListener('touchstart', e => { y0 = scrollY <= 0 && !R.el.classList.contains('open') && !e.target.closest?.('#deck') ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
   addEventListener('touchmove', e => {
     if (y0 === null) return; dy = e.touches[0].clientY - y0;
     if (dy > 0) { ptr.style.transition = 'none'; ptr.style.height = Math.min(60, dy / 2.2) + 'px'; ptr.textContent = dy > 140 ? 'Thả ra để tải tin mới' : 'Kéo xuống để tải tin mới'; }
