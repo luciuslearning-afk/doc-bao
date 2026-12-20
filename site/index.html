@@ -383,9 +383,10 @@ async function openArticle(id, storyIdx, push = true) {
   const head = `${ai}${also}<div id="aiTop"></div><div class="rmeta"><b>${esc(meta.source)}</b> · ${esc(ago(meta.date))}<span id="rmin"></span></div><h1>${esc(meta.title)}</h1>`;
   const body = $('#rBody');
   body.innerHTML = head + '<div class="loading">Đang tải bài…</div>';
-  R.art = null; closeSheet(); $('#rAI').classList.remove('on');
+  R.art = null; closeSheet();
   $('#rScroll').scrollTop = 0; $('#prog').style.width = '0';
   if (!R.el.classList.contains('open')) {
+    R.y = scrollY;
     R.el.classList.add('open'); R.el.setAttribute('aria-hidden', 'false'); document.body.classList.add('lock');
     if (push) history.pushState({ reader: 1 }, '');
   }
@@ -402,7 +403,7 @@ async function openArticle(id, storyIdx, push = true) {
     body.innerHTML = head + (a.lead ? `<p class="lead">${esc(a.lead)}</p>` : '') + `<div class="body">${a.html}</div>` + foot;
     $('#rmin').textContent = ' · ' + Math.max(1, Math.round(a.words / 230)) + ' phút đọc';
     R.art = { id, title: meta.title, text: ((a.lead || '') + '\n' + $('#rBody .body').innerText).trim() };
-    $('#rAI').classList.add('on');
+    syncFab();
     const done = store.get('ai:' + id, null); if (done) showTop(done);
   } else {
     const sum = meta.summary || '';
@@ -410,7 +411,7 @@ async function openArticle(id, storyIdx, push = true) {
   }
 }
 function closeReader() {
-  closeSheet(); $('#rAI').classList.remove('on');
+  R.art = null; closeSheet();
   R.el.classList.remove('open'); R.el.setAttribute('aria-hidden', 'true'); document.body.classList.remove('lock');
   R.id = null; renderList();
 }
@@ -444,8 +445,10 @@ $('#rScroll').addEventListener('scroll', e => {
 /* ---------- Tóm tắt ý chính (qua Cloudflare Worker) ---------- */
 const bulHtml = b => `<ul class="bul">${b.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
 function showTop(b) { const t = $('#aiTop'); if (t) t.innerHTML = `<div class="aibox"><b>Ý chính · AI tóm tắt</b>${bulHtml(b)}</div>`; }
-function openSheet() { $('#aiSheet').classList.add('on'); $('#aiSheet').setAttribute('aria-hidden', 'false'); $('#rAI').classList.remove('on'); }
-function closeSheet() { $('#aiSheet').classList.remove('on'); $('#aiSheet').setAttribute('aria-hidden', 'true'); if (R.art) $('#rAI').classList.add('on'); }
+// Nút nổi chỉ phụ thuộc 1 chỗ: có bài đọc được và bảng ý chính đang đóng
+function syncFab() { $('#rAI').classList.toggle('on', !!R.art && !$('#aiSheet').classList.contains('on')); }
+function openSheet() { $('#aiSheet').classList.add('on'); $('#aiSheet').setAttribute('aria-hidden', 'false'); syncFab(); }
+function closeSheet() { document.activeElement?.blur?.(); $('#aiSheet').classList.remove('on'); $('#aiSheet').setAttribute('aria-hidden', 'true'); syncFab(); }
 function askPass(msg) {
   $('#aiOut').innerHTML = `<p>${esc(msg || 'Nhập mật khẩu trạm tóm tắt (APP_PASS bạn đặt trên GitHub). Chỉ cần nhập 1 lần, lưu trên máy này.')}</p>
     <input id="aiPassIn" type="password" autocomplete="current-password" placeholder="Mật khẩu"><button class="btn" id="aiPassOk" style="width:100%">Lưu và tóm tắt</button>`;
@@ -476,10 +479,11 @@ async function summarize() {
   }
 }
 $('#rAI').addEventListener('click', summarize);
+$('#aiOut').addEventListener('focusout', e => { if (e.target.id === 'aiPassIn') setTimeout(() => { if (R.el.classList.contains('open')) { scrollTo(0, R.y || 0); R.el.scrollTop = 0; } }, 60); });
 $('#aiClose').addEventListener('click', closeSheet);
 $('#aiOut').addEventListener('click', e => {
   if (e.target.id === 'aiRetry') summarize();
-  if (e.target.id === 'aiPassOk') { const v = $('#aiPassIn').value.trim(); if (v) { store.set('aiPass', v); summarize(); } }
+  if (e.target.id === 'aiPassOk') { const v = $('#aiPassIn').value.trim(); if (v) { $('#aiPassIn').blur(); store.set('aiPass', v); summarize(); } }
 });
 $('#aiOut').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'aiPassIn') $('#aiPassOk').click(); });
 
