@@ -355,6 +355,10 @@ function renderDigest() {
       .sort((a, b) => a.seen - b.seen || (b.s.first || '').localeCompare(a.s.first || '') || catRank(a.s) - catRank(b.s) || a.k - b.k)
       .map(x => x.s);
     deck.i = 0; deck.src = state.src; deck.at = digest.updated;
+  } else {                                                   // dữ liệu tải lại (cùng bản): đổi sang đối tượng tin mới, nếu không thẻ trỏ vào tin cũ và bấm không mở được
+    const byKey = new Map(stories.map(x => [storyKey(x), x]));
+    deck.list = deck.list.map(x => byKey.get(storyKey(x))).filter(Boolean);
+    deck.i = Math.min(deck.i, deck.list.length);
   }
   box.innerHTML = `<div class="digest">
     <div class="dg-head"><h2>Tin chính hôm nay</h2><small>AI tóm tắt · ${esc(ago(digest.updated))}</small></div>
