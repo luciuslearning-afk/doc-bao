@@ -1,0 +1,19 @@
+name: Thử cách gọi AI từ trình duyệt (tạm)
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          K: ${{ secrets.AI_API_KEY }}
+        run: |
+          K=$(echo "$K" | tr -d '[:space:]')
+          U=https://aikeygiare.id.vn/v1
+          B='{"model":"gemini-4-neon","max_tokens":20,"messages":[{"role":"user","content":"Trả lời đúng 1 chữ: ok"}]}'
+          t() { echo "== $1"; curl -s -m 60 -o /tmp/o -w "HTTP %{http_code}\n" "${@:2}"; head -c 160 /tmp/o | sed 's/mk-[A-Za-z0-9_-]*/***/g'; echo; }
+          t "header + json (chuẩn)" -X POST $U/chat/completions -H "Authorization: Bearer $K" -H "Content-Type: application/json" -d "$B"
+          t "header + text/plain" -X POST $U/chat/completions -H "Authorization: Bearer $K" -H "Content-Type: text/plain" -d "$B"
+          t "query key + text/plain" -X POST "$U/chat/completions?key=$K" -H "Content-Type: text/plain" -d "$B"
+          t "query api_key + text/plain" -X POST "$U/chat/completions?api_key=$K" -H "Content-Type: text/plain" -d "$B"
+          t "body api_key + text/plain" -X POST $U/chat/completions -H "Content-Type: text/plain" -d "{\"api_key\":\"$K\",${B:1}"
+          echo "== preflight có Origin"; curl -s -m 30 -X OPTIONS -D - -o /dev/null $U/chat/completions -H "Origin: https://luciuslearning-afk.github.io" -H "Access-Control-Request-Method: POST" -H "Access-Control-Request-Headers: authorization,content-type" | grep -i "^HTTP\|access-control"
