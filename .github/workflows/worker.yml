@@ -26,7 +26,7 @@ jobs:
           echo "Token dài ${#T} ký tự"
           for u in user/tokens/verify "accounts/$A/tokens/verify" "accounts/$A/workers/subdomain" "accounts/$A/workers/scripts"; do
             r=$(curl -s -H "Authorization: Bearer $(echo "$T" | tr -d '[:space:]')" "https://api.cloudflare.com/client/v4/$u")
-            echo "$u -> $(echo "$r" | jq -c '{success, errors: [.errors[]?.message], status: .result.status?, subdomain: .result.subdomain?}' 2>/dev/null | sed "s/$A/<acc>/g")" | sed "s|accounts/$A|accounts/<acc>|"
+            echo "$u -> $(echo "$r" | jq -c '{success, errors: [.errors[]?.message], status: (if (.result|type)=="object" then .result.status else null end), subdomain: (if (.result|type)=="object" then .result.subdomain else null end), n: (if (.result|type)=="array" then (.result|length) else null end)}' 2>/dev/null | sed "s/$A/<acc>/g")" | sed "s|accounts/$A|accounts/<acc>|"
           done
       - if: steps.check.outputs.ok == '1'
         name: Đưa trạm lên Cloudflare
@@ -35,6 +35,7 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: cloudflare
+          wranglerVersion: "4.176.0"
           command: deploy
       - if: steps.check.outputs.ok == '1'
         name: Gắn khoá AI và mật khẩu vào trạm
@@ -43,6 +44,7 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: cloudflare
+          wranglerVersion: "4.176.0"
           command: deploy
           secrets: |
             AI_API_KEY
