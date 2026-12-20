@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <script>try{const t=JSON.parse(localStorage.getItem('theme')),z=JSON.parse(localStorage.getItem('fz'));if(t==='light'||t==='dark')document.documentElement.style.colorScheme=t;if(z)document.documentElement.style.setProperty('--z',z)}catch{}</script>
 <style>
-:root{--sys:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;color-scheme:light dark;--bg:light-dark(#fff,#111);--card:light-dark(#f4f4f2,#1c1c1c);--ink:light-dark(#141414,#f1f1ef);--mute:light-dark(#6b6b6b,#9a9a96);--line:light-dark(#e8e8e5,#272727);--red:light-dark(#c8102e,#ff5a6e);--redbg:light-dark(#fbeaed,#3a1a20);--chip:light-dark(#141414,#f1f1ef);--chipink:light-dark(#fff,#111);--rs:17px;--z:1;--top:env(safe-area-inset-top)}
+:root{--sys:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;color-scheme:light dark;--bg:light-dark(#fff,#111);--card:light-dark(#f4f4f2,#1c1c1c);--ink:light-dark(#141414,#f1f1ef);--mute:light-dark(#6b6b6b,#9a9a96);--line:light-dark(#e8e8e5,#272727);--red:light-dark(#c8102e,#ff5a6e);--redbg:light-dark(#fbeaed,#3a1a20);--chip:light-dark(#141414,#f1f1ef);--chipink:light-dark(#fff,#111);--z:1;--rs:calc(17px*var(--z));--top:env(safe-area-inset-top)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:calc(15px*var(--z))/1.3333 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:clip}
@@ -111,7 +111,7 @@ main{padding-bottom:calc(48px + env(safe-area-inset-bottom))}
 #prog{position:absolute;left:0;bottom:-1px;height:2px;background:var(--red);width:0}
 .rscroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 article{max-width:680px;margin:0 auto;padding:18px max(18px,env(safe-area-inset-left)) calc(40px + env(safe-area-inset-bottom))}
-.aibox{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:calc(15px*var(--z));line-height:1.3333}
+.aibox{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:14px;font:400 var(--rs)/1.5 var(--sys)}
 .aibox b{display:block;font-size:calc(12px*var(--z));color:var(--red)}
 .also{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:calc(13px*var(--z));color:var(--mute);margin-bottom:12px}
 .also button{border:1px solid var(--line);background:none;border-radius:999px;padding:4px 10px;font-size:calc(13px*var(--z));font-weight:600}
@@ -145,13 +145,13 @@ article h1{font:700 calc(var(--rs) + 7px)/1.25 var(--sys);letter-spacing:-.3px;m
 .sheet.on{transform:none;box-shadow:0 -8px 30px rgb(0 0 0/.22)}
 .sh-head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 4px 18px;font-size:calc(17px*var(--z))}
 .sh-head .icon{background:var(--card);width:36px;height:36px}
-.sh-body{overflow-y:auto;padding:4px 18px 18px;font-size:calc(16px*var(--z));line-height:1.45}
+.sh-body{overflow-y:auto;padding:4px 18px 18px;font:400 var(--rs)/1.5 var(--sys)}
 .bul{margin:0;padding-left:20px}
 .bul li{margin:0 0 9px}
 .bul li::marker{color:var(--red)}
 .sh-body input{width:100%;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:max(16px,calc(16px*var(--z)));margin:8px 0}
 .sh-note{font-size:calc(13px*var(--z));color:var(--mute);margin:8px 0 0}
-#aiTop .bul,#aiOut>.bul{font:400 var(--rs)/1.5 var(--sys)}            /* kết quả tóm tắt: cùng chữ, cùng cỡ với bài (theo A−/A+) */
+#aiTop .bul,#aiOut .bul{font:inherit}            /* chữ AI trong bài: cùng chữ, cùng cỡ với thân bài */
 #aiTop .bul li,#aiOut>.bul li{margin-bottom:.55em}
 .rbar{gap:4px}
 .aibtn+.aibtn{margin-left:2px}
@@ -161,8 +161,8 @@ article h1{font:700 calc(var(--rs) + 7px)/1.25 var(--sys);letter-spacing:-.3px;m
 .askbar button{flex:none;width:42px;height:42px;border-radius:50%;border:0;background:var(--red);color:#fff;display:grid;place-items:center}
 .askbar button svg{width:20px;height:20px}
 .askbar button:disabled{opacity:.4}
-.qa-u{margin:10px 0 10px auto;max-width:85%;width:fit-content;background:var(--red);color:#fff;border-radius:16px 16px 4px 16px;padding:8px 12px;font-size:calc(15px*var(--z))}
-.qa-a{margin:6px 0 14px;font-size:calc(15.5px*var(--z));line-height:1.45}
+.qa-u{margin:10px 0 10px auto;max-width:85%;width:fit-content;background:var(--red);color:#fff;border-radius:16px 16px 4px 16px;padding:8px 12px;font:400 var(--rs)/1.4 var(--sys)}
+.qa-a{margin:6px 0 14px;font:400 var(--rs)/1.5 var(--sys)}
 .qa-a p{margin:0 0 8px}
 .qa-a .bul li{margin-bottom:5px}
 .qa-src{margin:-6px 0 14px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;font-size:calc(13px*var(--z));color:var(--mute)}
@@ -486,9 +486,8 @@ async function load(manual) {
 
 /* ---------- Đọc bài ---------- */
 const R = { el: $('#reader'), id: null, story: null };
-let rs = store.get('rs2', 17);   // cỡ chữ đọc bài, mặc định 17px như chữ thân bài trên iOS
-const setRs = v => { rs = Math.max(15, Math.min(26, v)); document.documentElement.style.setProperty('--rs', rs + 'px'); store.set('rs2', rs); };
-setRs(rs);
+// Cỡ chữ: một thang chung cho cả app (--z). Chữ thân bài = 17px × thang; A−/A+ trong bài và nút Aa cùng chỉnh thang này
+try { localStorage.removeItem('rs2'); } catch {}
 
 async function openArticle(id, storyIdx, push = true) {
   const meta = byId(id) || digest?.stories?.[storyIdx]?.refs.find(r => r.id === id);
@@ -553,8 +552,8 @@ function closeReader(instant) {
 // Vuốt từ mép trái là cử chỉ "quay lại" của iPhone: iPhone đã tự diễn hoạt cảnh, app đóng bài ngay không trượt thêm
 addEventListener('popstate', () => { if (R.el.classList.contains('open')) closeReader(R.edge || Date.now() - (R.edgeAt || 0) < 1500); });
 $('#rBack').addEventListener('click', () => history.state?.reader ? history.back() : closeReader());
-$('#rSmall').addEventListener('click', () => setRs(rs - 1));
-$('#rBig').addEventListener('click', () => setRs(rs + 1));
+$('#rSmall').addEventListener('click', () => setFz(fz - 0.05));
+$('#rBig').addEventListener('click', () => setFz(fz + 0.05));
 $('#rSave').addEventListener('click', () => toggleSave(R.id, $('#rSave')));
 $('#rScroll').addEventListener('scroll', e => {
   const s = e.target, p = s.scrollTop / Math.max(1, s.scrollHeight - s.clientHeight);
@@ -778,11 +777,11 @@ function setFz(v) {
   fz = Math.round(Math.max(0.8, Math.min(1.5, v)) * 100) / 100;
   document.documentElement.style.setProperty('--z', fz); store.set('fz', fz);
   $('#fzVal').textContent = Math.round(fz * 100) + '%';
-  $('#fzDown').disabled = fz <= 0.8; $('#fzUp').disabled = fz >= 1.5;
+  $('#fzDown').disabled = $('#rSmall').disabled = fz <= 0.8; $('#fzUp').disabled = $('#rBig').disabled = fz >= 1.5;
   requestAnimationFrame(() => document.documentElement.style.setProperty('--hh', $('#hdr').offsetHeight + 'px'));
 }
-$('#fzDown').addEventListener('click', () => setFz(fz - 0.1));
-$('#fzUp').addEventListener('click', () => setFz(fz + 0.1));
+$('#fzDown').addEventListener('click', () => setFz(fz - 0.05));
+$('#fzUp').addEventListener('click', () => setFz(fz + 0.05));
 setFz(fz);
 const pop = $('#dispPop');
 const togglePop = on => { pop.classList.toggle('on', on); $('#btnDisp').setAttribute('aria-expanded', on); };
