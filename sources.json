@@ -17,8 +17,8 @@
     "provider": "openai",
     "base_url": "https://aikeygiare.id.vn/v1",
     "models": [
-      "claude-sonnet-5-5",
       "claude-opus-5-5",
+      "claude-sonnet-5-5",
       "claude-haiku-4-5"
     ],
     "gio_tom_tat": [

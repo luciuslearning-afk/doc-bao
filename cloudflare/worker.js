@@ -2,7 +2,7 @@
 // App (trình duyệt) không gọi thẳng được API AI vì API chặn CORS, nên gọi qua đây.
 // Secrets trên Cloudflare (workflow worker.yml tự đặt): AI_API_KEY, APP_PASS.
 const BASE = 'https://aikeygiare.id.vn/v1';
-const MODELS = ['claude-sonnet-5-5', 'claude-haiku-4-5', 'claude-opus-5-5'];   // đổi gói thì tự dùng model gói cho phép
+const MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-4-5'];   // đổi gói thì tự dùng model gói cho phép
 
 const PROMPT =
   'Bạn tóm tắt bài báo cho người đọc bận rộn. Viết 5–8 gạch đầu dòng tiếng Việt có dấu, mỗi dòng bắt đầu bằng "- ", ' +
