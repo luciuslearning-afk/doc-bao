@@ -136,6 +136,10 @@ async function main() {
     `chu_de chọn trong: ${news.cats.join(', ')}.`;
   const user = `Thời điểm: ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}\n\n${lines}`;
 
+  if (provider === 'openai') {                       // chẩn đoán khoá mà không in ra khoá
+    const raw = process.env.AI_API_KEY, k = apiKey();
+    console.log(`Khoá: ${raw.split(/\r?\n/).length} dòng, dài ${raw.length} ký tự; dùng phần dài ${k.length}, bắt đầu bằng mk-live-: ${k.startsWith('mk-live-')}, ký tự lạ: ${/[^A-Za-z0-9_-]/.test(k)}`);
+  }
   const r = provider === 'openai' ? await callOpenAI(cfg, system, user) : await callClaude(cfg, system, user);
   if (!r.text) return keepPrev(r.why || 'AI không trả về nội dung');
   let out;
