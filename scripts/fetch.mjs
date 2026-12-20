@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { extract } from './article.mjs';
 
 const ROOT = new URL('../', import.meta.url);
-const MAX_ITEMS = 1500;
+const MAX_ITEMS = 2500;
 const ARTICLE_HOURS = 48;       // chỉ tải nội dung bài trong 48 giờ gần nhất
 const MAX_NEW_ARTICLES = 500;   // tối đa mỗi lần chạy
 const KEEP_DAYS = 4;            // xoá bài cũ hơn khỏi cache
@@ -118,7 +118,7 @@ async function pool(list, n, fn) {
 const readJson = async (u, d) => { try { return JSON.parse(await readFile(u, 'utf8')); } catch { return d; } };
 
 async function main() {
-  const { sources } = JSON.parse(await readFile(new URL('sources.json', ROOT), 'utf8'));
+  const { sources, chuyen_muc = [] } = JSON.parse(await readFile(new URL('sources.json', ROOT), 'utf8'));
   const byLink = new Map();
   const report = [];
   const jobs = sources.flatMap(s => s.feeds.map(f => ({ source: s.name, ...f })));
@@ -163,21 +163,22 @@ async function main() {
   });
   console.log(`Nội dung bài: tải mới ${ok}, lỗi/bỏ qua ${bad}, đã có ${have.size}`);
   // Dọn cache cũ, chép bài cần dùng sang site/
-  const keepIds = new Set(items.map(i => i.id));
+  const keepIds = new Set(items.map(i => i.id)), ogImage = new Map();
   for (const f of await readdir(cacheDir)) {
     const id = f.replace('.json', '');
     const a = await readJson(new URL(f, cacheDir), null);
     if (!a || Date.parse(a.date) < now - KEEP_DAYS * 86400e3) { await rm(new URL(f, cacheDir)); have.delete(id); continue; }
+    if (a.image) ogImage.set(id, a.image);
     if (keepIds.has(id)) await copyFile(new URL(f, cacheDir), new URL(f, outDir));
   }
   for (const k in fails) if (fails[k] < now - KEEP_DAYS * 86400e3) delete fails[k];
   await writeFile(new URL('cache/fails.json', ROOT), JSON.stringify(fails));
-  for (const i of items) if (have.has(i.id)) i.full = 1;
+  for (const i of items) { if (have.has(i.id)) i.full = 1; if (!i.image && ogImage.has(i.id)) i.image = ogImage.get(i.id); }
 
   await writeFile(new URL('site/news.json', ROOT), JSON.stringify({
     updated: new Date().toISOString(),
     sources: sources.map(s => s.name),
-    cats: [...new Set(jobs.map(j => j.cat))],
+    cats: [...new Set([...chuyen_muc, ...jobs.map(j => j.cat)])].filter(c => jobs.some(j => j.cat === c)),
     items,
   }));
   console.log(`Đã ghi ${items.length} tin`);

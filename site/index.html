@@ -210,7 +210,9 @@ const byId = id => data.items.find(i => i.id === id) || Object.values(saved).fin
 function filtered() {
   let items = state.src === 'saved' ? Object.values(saved).sort((a, b) => (b.savedAt || '').localeCompare(a.savedAt || '')) : data.items;
   if (state.src !== 'all' && state.src !== 'saved') items = items.filter(i => i.source === state.src);
-  if (state.src !== 'saved' && state.cat && !state.q) items = items.filter(i => i.cats.includes(state.cat));
+  // "Mới nhất" của một nguồn = mọi tin của nguồn đó (nguồn như CNBC, The Verge không có feed Mới nhất)
+  const allOfSrc = state.src !== 'all' && state.cat === data.cats[0];
+  if (state.src !== 'saved' && state.cat && !state.q && !allOfSrc) items = items.filter(i => i.cats.includes(state.cat));
   if (state.q) { const q = norm(state.q); items = items.filter(i => norm(i.title + ' ' + i.summary).includes(q)); }
   return items;
 }
@@ -277,7 +279,9 @@ function renderDigest() {
 function renderChrome() {
   const srcs = [['all', 'Tất cả'], ...data.sources.map(s => [s, s]), ['saved', 'Đã lưu']];
   $('#srcRow').innerHTML = srcs.map(([v, l]) => `<button class="chip" data-src="${esc(v)}" aria-pressed="${state.src === v}">${esc(l)}</button>`).join('');
-  const cats = state.src === 'saved' ? [] : data.cats;
+  const cats = state.src === 'saved' ? [] : state.src === 'all' ? data.cats
+    : data.cats.filter((c, k) => k === 0 || data.items.some(i => i.source === state.src && i.cats.includes(c)));
+  if (cats.length && !cats.includes(state.cat)) state.cat = cats[0];
   $('#catRow').style.display = cats.length ? '' : 'none';
   $('#catRow').innerHTML = cats.map(c => `<button class="tab" role="tab" data-cat="${esc(c)}" aria-selected="${state.cat === c}">${esc(c)}</button>`).join('');
   $('#catRow [aria-selected=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' });

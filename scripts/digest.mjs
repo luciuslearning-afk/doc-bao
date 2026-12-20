@@ -131,7 +131,7 @@ async function main() {
     `chọn ${n} sự kiện quan trọng nhất trong ngày đối với người đọc Việt Nam, xếp từ quan trọng nhất. ` +
     'Gộp các bài cùng nói về một sự kiện (kể cả khác báo) vào một mục và liệt kê đủ id của chúng. ' +
     'Ưu tiên tin được nhiều bài/nhiều báo đưa, tin thời sự, kinh tế, thế giới có tác động lớn; tránh tin giải trí vụn vặt trừ khi thật nổi bật. ' +
-    'Chỉ dùng thông tin có trong danh sách, không suy đoán thêm. Viết trung tính, rõ ràng, tiếng Việt có dấu. ' +
+    'Chỉ dùng thông tin có trong danh sách, không suy đoán thêm. Viết trung tính, rõ ràng, tiếng Việt có dấu; bài tiếng Anh (CNBC, The Verge, Ars Technica…) cũng tóm tắt bằng tiếng Việt. ' +
     `chu_de chọn trong: ${news.cats.join(', ')}.`;
   const user = `Thời điểm: ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}\n\n${lines}`;
 

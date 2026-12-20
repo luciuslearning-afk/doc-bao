@@ -66,5 +66,6 @@ export function extract(html, url) {
   if (text.length < 200) return null;                        // bài video/ảnh, không có chữ
   // Bỏ đoạn mở đầu nếu trùng sapo
   if (lead) out = out.replace(new RegExp('^<p>' + esc(lead).slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\\s\\S]*?</p>'), '');
-  return { lead, html: out, words: text.split(' ').length };
+  const og = doc.querySelector('meta[property="og:image"], meta[name="twitter:image"]')?.getAttribute('content') || '';
+  return { lead, html: out, words: text.split(' ').length, image: /^https?:/.test(og) ? og : '' };
 }
