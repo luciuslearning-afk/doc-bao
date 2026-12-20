@@ -15,14 +15,11 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-512.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Noto+Serif:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#111);--card:light-dark(#f4f4f2,#1c1c1c);--ink:light-dark(#141414,#f1f1ef);--mute:light-dark(#6b6b6b,#9a9a96);--line:light-dark(#e8e8e5,#272727);--red:light-dark(#c8102e,#ff5a6e);--redbg:light-dark(#fbeaed,#3a1a20);--chip:light-dark(#141414,#f1f1ef);--chipink:light-dark(#fff,#111);--rs:18px;--top:env(safe-area-inset-top)}
+:root{--sys:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;color-scheme:light dark;--bg:light-dark(#fff,#111);--card:light-dark(#f4f4f2,#1c1c1c);--ink:light-dark(#141414,#f1f1ef);--mute:light-dark(#6b6b6b,#9a9a96);--line:light-dark(#e8e8e5,#272727);--red:light-dark(#c8102e,#ff5a6e);--redbg:light-dark(#fbeaed,#3a1a20);--chip:light-dark(#141414,#f1f1ef);--chipink:light-dark(#fff,#111);--rs:17px;--top:env(safe-area-inset-top)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Be Vietnam Pro",system-ui,-apple-system,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.3333 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:clip}
 body.lock{overflow:hidden}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -31,7 +28,7 @@ button{cursor:pointer}
 /* Header */
 header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line);padding-top:var(--top)}
 .top{display:flex;align-items:center;gap:8px;padding-block:8px 4px}
-h1{margin:0;font:700 28px/1.05 "Noto Serif",Georgia,serif;letter-spacing:-.5px;flex:1}
+h1{margin:0;font:700 26px/1.1 var(--sys);letter-spacing:-.6px;flex:1}
 h1 span{color:var(--red)}
 .icon{width:42px;height:42px;border-radius:50%;border:0;background:var(--card);display:grid;place-items:center;flex:none}
 .icon svg{width:20px;height:20px}
@@ -55,15 +52,15 @@ main{padding-bottom:calc(48px + env(safe-area-inset-bottom))}
 /* Tin chính (AI) */
 .digest{margin:8px 0 4px;padding:14px 14px 4px;border-radius:18px;background:var(--card)}
 .dg-head{display:flex;align-items:baseline;gap:8px;justify-content:space-between}
-.dg-head h2{margin:0;font:700 20px/1.15 "Noto Serif",Georgia,serif}
+.dg-head h2{margin:0;font:700 19px/1.2 var(--sys);letter-spacing:-.2px}
 .dg-head small{color:var(--mute);font-size:12.5px;white-space:nowrap}
-.dg-over{margin:4px 0 2px;color:var(--mute);font-size:14px;line-height:1.45}
+.dg-over{margin:4px 0 2px;color:var(--mute);font-size:15px;line-height:1.3333}
 .story{display:block;width:100%;text-align:start;border:0;background:none;padding:11px 0;border-top:1px solid var(--line)}
 .story:first-of-type{border-top:0}
 .st-cat{font-size:12px;font-weight:700;color:var(--red)}
 .st-src{font-size:12px;color:var(--mute);font-weight:500}
-.story .h{display:block;margin:1px 0 3px;font:700 16.5px/1.3 "Noto Serif",Georgia,serif}
-.story .p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:0 0 6px;font-size:14px;line-height:1.45;color:light-dark(#3a3a3a,#c9c9c5)}
+.story .h{display:block;margin:2px 0 3px;font:600 16px/1.3125 var(--sys)}
+.story .p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:0 0 6px;font-size:15px;line-height:1.3333;color:light-dark(#3a3a3a,#c9c9c5)}
 .refs{display:flex;flex-wrap:wrap;gap:6px}
 .ref{font-size:12.5px;font-weight:600;border-radius:999px;padding:3px 10px;background:var(--bg);border:1px solid var(--line)}
 .dg-more{width:100%;height:44px;border:0;background:none;color:var(--red);font-weight:700;border-top:1px solid var(--line)}
@@ -75,7 +72,7 @@ main{padding-bottom:calc(48px + env(safe-area-inset-bottom))}
 .pics .item.hasimg{grid-template-columns:46px minmax(0,1fr) 84px}
 .time{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;padding-top:2px;position:relative}
 .item.new .time::after{content:"";position:absolute;right:6px;top:9px;width:7px;height:7px;border-radius:50%;background:var(--red)}
-.item .h{display:block;margin:0 0 3px;font-size:16px;line-height:1.38;font-weight:600}
+.item .h{display:block;margin:0 0 3px;font-size:15px;line-height:1.3333;font-weight:600}
 .pics .item .h{display:block;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .by{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:12.5px;color:var(--mute)}
 .src{font-weight:700}
@@ -97,26 +94,26 @@ main{padding-bottom:calc(48px + env(safe-area-inset-bottom))}
 .rbar .back{display:flex;align-items:center;gap:2px;border:0;background:none;height:42px;padding:0 10px 0 2px;font-weight:600;color:var(--red);font-size:16px;margin-right:auto}
 .rbar .back svg{width:24px;height:24px}
 .rbar .icon{width:40px;height:40px;background:none}
-.rbar .txt{font:700 15px/1 "Noto Serif",serif}
+.rbar .txt{font:600 15px/1 var(--sys)}
 #prog{position:absolute;left:0;bottom:-1px;height:2px;background:var(--red);width:0}
 .rscroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 article{max-width:680px;margin:0 auto;padding:18px max(18px,env(safe-area-inset-left)) calc(40px + env(safe-area-inset-bottom))}
-.aibox{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:14.5px;line-height:1.5}
+.aibox{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:15px;line-height:1.3333}
 .aibox b{display:block;font-size:12px;color:var(--red)}
 .also{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--mute);margin-bottom:12px}
 .also button{border:1px solid var(--line);background:none;border-radius:999px;padding:4px 10px;font-size:13px;font-weight:600}
 .also button[aria-pressed=true]{background:var(--chip);color:var(--chipink);border-color:var(--chip)}
 .rmeta{font-size:13px;color:var(--mute);margin-bottom:8px}
 .rmeta b{color:var(--red)}
-article h1{font:700 calc(var(--rs) + 9px)/1.2 "Noto Serif",Georgia,serif;letter-spacing:-.2px;margin:0 0 14px;flex:none}
-.lead{font:600 calc(var(--rs) - 0px)/1.55 "Be Vietnam Pro",sans-serif;margin:0 0 16px}
-.body{font:400 var(--rs)/1.7 "Noto Serif",Georgia,serif}
+article h1{font:700 calc(var(--rs) + 7px)/1.25 var(--sys);letter-spacing:-.3px;margin:0 0 14px;flex:none}
+.lead{font:600 var(--rs)/1.45 var(--sys);margin:0 0 16px}
+.body{font:400 var(--rs)/1.5 var(--sys)}
 .body p{margin:0 0 1em}
-.body h2,.body h3,.body h4{font:700 calc(var(--rs) + 1px)/1.35 "Be Vietnam Pro",sans-serif;margin:1.4em 0 .6em}
+.body h2,.body h3,.body h4{font:700 calc(var(--rs) + 1px)/1.35 var(--sys);margin:1.4em 0 .6em}
 .body figure{margin:1.2em -18px}
 .body img{width:100%;height:auto;display:block;background:var(--card);margin:1em 0}
 .body figure img{margin:0}
-.body figcaption,.body figcaption p{font:13.5px/1.5 "Be Vietnam Pro",sans-serif;color:var(--mute);padding:6px 18px 0;margin:0}
+.body figcaption,.body figcaption p{font:13px/1.4 var(--sys);color:var(--mute);padding:6px 18px 0;margin:0}
 .body blockquote{margin:1em 0;padding-left:14px;border-left:3px solid var(--red);font-style:italic}
 .body table{width:100%;border-collapse:collapse;font-size:.85em;display:block;overflow-x:auto}
 .body td,.body th{border:1px solid var(--line);padding:6px}
@@ -124,7 +121,7 @@ article h1{font:700 calc(var(--rs) + 9px)/1.2 "Noto Serif",Georgia,serif;letter-
 .btn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;border-radius:12px;border:1px solid var(--line);background:none;font-weight:600;color:inherit;text-decoration:none;padding:8px 14px;text-align:center}
 .next{text-align:start;justify-content:flex-start;background:var(--card);border:0;display:block}
 .next small{display:block;color:var(--mute);font-weight:600;font-size:12.5px}
-.next span{font:700 16px/1.35 "Noto Serif",serif}
+.next span{font:600 16px/1.3125 var(--sys)}
 .loading{color:var(--mute);padding:40px 0;text-align:center}
 .save[aria-pressed=true]{color:var(--red)}
 .save[aria-pressed=true] svg{fill:currentColor}
@@ -319,8 +316,8 @@ async function load(manual) {
 
 /* ---------- Đọc bài ---------- */
 const R = { el: $('#reader'), id: null, story: null };
-let rs = store.get('rs', 18);
-const setRs = v => { rs = Math.max(15, Math.min(26, v)); document.documentElement.style.setProperty('--rs', rs + 'px'); store.set('rs', rs); };
+let rs = store.get('rs2', 17);   // cỡ chữ đọc bài, mặc định 17px như chữ thân bài trên iOS
+const setRs = v => { rs = Math.max(15, Math.min(26, v)); document.documentElement.style.setProperty('--rs', rs + 'px'); store.set('rs2', rs); };
 setRs(rs);
 
 async function openArticle(id, storyIdx, push = true) {

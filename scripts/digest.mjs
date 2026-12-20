@@ -33,6 +33,15 @@ const SCHEMA = {
   additionalProperties: false,
 };
 
+// Mốc giờ tóm tắt gần nhất đã qua (giờ Việt Nam, UTC+7), trả về mốc thời gian (ms)
+function lastSlot(hours, now = Date.now()) {
+  const vn = new Date(now + 7 * 3600e3);            // đọc các trường UTC của vn = giờ Việt Nam
+  const day0 = Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth(), vn.getUTCDate()) - 7 * 3600e3;
+  let best = -Infinity;
+  for (const d of [day0 - 86400e3, day0]) for (const h of hours) { const t = d + h * 3600e3; if (t <= now && t > best) best = t; }
+  return best;
+}
+
 // Lấy JSON từ câu trả lời (bỏ ```json … ``` nếu model tự thêm)
 function parseJson(text) {
   const t = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
@@ -92,6 +101,7 @@ async function callClaude(cfg, system, user) {
   return { text: res.content.filter(b => b.type === 'text').map(b => b.text).join(''), model: res.model, inTok: res.usage.input_tokens, outTok: res.usage.output_tokens };
 }
 
+export { lastSlot };
 async function main() {
   const cfg = JSON.parse(await readFile(new URL('sources.json', ROOT), 'utf8')).ai || {};
   const news = await readJson(new URL('site/news.json', ROOT), null);
@@ -102,9 +112,9 @@ async function main() {
   const provider = cfg.provider || 'anthropic';
   const keyName = provider === 'openai' ? 'AI_API_KEY' : 'ANTHROPIC_API_KEY';
   if (!process.env[keyName]) return keepPrev(`Chưa có ${keyName}, bỏ qua tóm tắt AI`);
-  const everyH = cfg.moi_bao_nhieu_gio ?? 3;
-  if (prev && Date.now() - Date.parse(prev.updated) < everyH * 3600e3 && !process.env.FORCE_DIGEST)
-    return keepPrev(`Tóm tắt còn mới (${prev.updated}), dùng lại`);
+  const slot = lastSlot(cfg.gio_tom_tat || [8, 12, 15, 18, 21]);
+  if (prev && Date.parse(prev.updated) >= slot && !process.env.FORCE_DIGEST)
+    return keepPrev(`Đã tóm tắt sau mốc ${new Date(slot).toISOString()}, dùng lại bản cũ`);
 
   const since = Date.now() - 24 * 3600e3;
   const items = news.items.filter(i => i.date && Date.parse(i.date) > since);
@@ -145,7 +155,7 @@ async function main() {
   console.log(`Tóm tắt ${digest.stories.length} tin chính bằng ${r.model}, ${items.length} bài đầu vào, token vào/ra: ${r.inTok}/${r.outTok}`);
 }
 
-main().catch(async e => {
+if (import.meta.url === `file://${process.argv[1]}`) main().catch(async e => {
   // Lỗi AI không được làm hỏng cả trang: giữ bản tóm tắt cũ
   console.error('Lỗi tóm tắt AI:', e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : e.message);
   const prev = await readJson(CACHE, null);

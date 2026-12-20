@@ -1,7 +1,7 @@
 {
   "_huong_dan": "Muốn thêm/bớt báo: sửa danh sách dưới đây. Mỗi mục là 1 link RSS, 'cat' là tên chuyên mục hiện trong app.",
   "ai": {
-    "_huong_dan": "Tóm tắt tin chính bằng AI. provider 'openai': API chuẩn OpenAI (base_url + models, khoá ở GitHub secret AI_API_KEY). provider 'anthropic': Claude API (model, khoá ở secret ANTHROPIC_API_KEY). models: thử lần lượt, model đầu lỗi thì dùng model sau. moi_bao_nhieu_gio: bao lâu tóm tắt lại 1 lần.",
+    "_huong_dan": "Tóm tắt tin chính bằng AI. provider 'openai': API chuẩn OpenAI (base_url + models, khoá ở GitHub secret AI_API_KEY). provider 'anthropic': Claude API (model, khoá ở secret ANTHROPIC_API_KEY). models: thử lần lượt, model đầu lỗi thì dùng model sau. gio_tom_tat: các giờ trong ngày (giờ Việt Nam) sẽ tóm tắt lại.",
     "provider": "openai",
     "base_url": "https://aikeygiare.id.vn/v1",
     "models": [
@@ -9,7 +9,13 @@
       "gemini-4-carbon",
       "gemini-4-neon"
     ],
-    "moi_bao_nhieu_gio": 3,
+    "gio_tom_tat": [
+      8,
+      12,
+      15,
+      18,
+      21
+    ],
     "so_tin_chinh": 10
   },
   "sources": [

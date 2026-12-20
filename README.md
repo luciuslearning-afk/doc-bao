@@ -10,7 +10,7 @@ Web app đọc tin VnExpress + Tuổi Trẻ trên iPhone (Safari → Chia sẻ �
 
 GitHub Actions (`.github/workflows/fetch.yml`) chạy khoảng 30 phút/lần:
 1. `scripts/fetch.mjs`: lấy RSS, tải nội dung bài (48 giờ gần nhất) vào `site/a/`.
-2. `scripts/digest.mjs`: gọi AI tóm tắt tin chính (mặc định 3 giờ/lần) vào `site/digest.json`.
+2. `scripts/digest.mjs`: gọi AI tóm tắt tin chính lúc 8h, 12h, 15h, 18h, 21h (giờ Việt Nam) vào `site/digest.json`.
 3. Đăng thư mục `site/` lên GitHub Pages.
 
 ## Bật tóm tắt AI
@@ -26,6 +26,6 @@ Muốn tóm tắt ngay: Actions → *Lấy tin & cập nhật web* → Run workf
 
 - `sources`: thêm/bớt báo, mỗi chuyên mục là một link RSS.
 - `ai.provider`, `ai.base_url`, `ai.models`: nơi gọi AI và danh sách model (model đầu lỗi thì tự thử model sau).
-- `ai.moi_bao_nhieu_gio`: bao lâu tóm tắt lại một lần.
+- `ai.gio_tom_tat`: các giờ trong ngày (giờ Việt Nam) sẽ tóm tắt lại, mặc định `[8, 12, 15, 18, 21]`.
 
 Trang có `noindex` để không bị Google đưa vào kết quả tìm kiếm; nội dung bài là của các báo, chỉ dùng để đọc cá nhân.
