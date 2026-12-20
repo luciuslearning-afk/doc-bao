@@ -42,6 +42,12 @@ function lastSlot(hours, now = Date.now()) {
   return best;
 }
 
+// Khoá dán vào GitHub Secrets hay bị dính khoảng trắng/xuống dòng: lấy đúng phần mk-… nếu có
+function apiKey() {
+  const raw = process.env.AI_API_KEY || '';
+  return (raw.match(/mk-[A-Za-z0-9_-]+/) || [raw.trim().split(/\s+/)[0] || ''])[0];
+}
+
 // Lấy JSON từ câu trả lời (bỏ ```json … ``` nếu model tự thêm)
 function parseJson(text) {
   const t = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
@@ -61,7 +67,7 @@ async function callOpenAI(cfg, system, user) {
       try {
         const res = await fetch(base + '/chat/completions', {
           method: 'POST',
-          headers: { Authorization: 'Bearer ' + process.env.AI_API_KEY, 'Content-Type': 'application/json' },
+          headers: { Authorization: 'Bearer ' + apiKey(), 'Content-Type': 'application/json' },
           body: JSON.stringify({
             model, max_tokens: 8000, temperature: 0.3,
             ...(jsonMode ? { response_format: { type: 'json_object' } } : {}),
