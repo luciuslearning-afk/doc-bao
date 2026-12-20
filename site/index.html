@@ -60,11 +60,13 @@ main{padding-bottom:calc(48px + env(safe-area-inset-bottom))}
 .st-cat{font-size:12px;font-weight:700;color:var(--red)}
 .st-src{font-size:12px;color:var(--mute);font-weight:500}
 .story .h{display:block;margin:2px 0 3px;font:600 16px/1.3125 var(--sys)}
-.story .p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:0 0 6px;font-size:15px;line-height:1.3333;color:light-dark(#3a3a3a,#c9c9c5)}
+.story .p{display:block;margin:0 0 4px;font-size:15px;line-height:1.3333;color:light-dark(#3a3a3a,#c9c9c5)}
 .refs{display:flex;flex-wrap:wrap;gap:6px}
 .ref{font-size:12.5px;font-weight:600;border-radius:999px;padding:3px 10px;background:var(--bg);border:1px solid var(--line)}
 .dg-more{width:100%;height:44px;border:0;background:none;color:var(--red);font-weight:700;border-top:1px solid var(--line)}
 .dg-note{font-size:13px;color:var(--mute);padding:12px 0}
+.dg-batch{font-size:12px;font-weight:700;color:var(--mute);padding:12px 0 0;border-top:1px solid var(--line)}
+.dg-batch+.story{border-top:0}
 
 /* Dòng tin */
 .group{position:sticky;top:var(--hh,150px);z-index:2;background:var(--bg);font-size:12.5px;font-weight:700;color:var(--mute);padding:14px 0 6px;border-bottom:1px solid var(--line)}
@@ -125,6 +127,20 @@ article h1{font:700 calc(var(--rs) + 7px)/1.25 var(--sys);letter-spacing:-.3px;m
 .loading{color:var(--mute);padding:40px 0;text-align:center}
 .save[aria-pressed=true]{color:var(--red)}
 .save[aria-pressed=true] svg{fill:currentColor}
+.fab{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));z-index:3;display:none;align-items:center;gap:6px;height:46px;padding:0 18px 0 14px;border:0;border-radius:999px;background:var(--red);color:#fff;font-weight:700;font-size:15px;box-shadow:0 6px 20px rgb(0 0 0/.25)}
+.fab svg{width:18px;height:18px}
+.fab.on{display:flex}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:4;max-height:72%;display:flex;flex-direction:column;background:var(--bg);border-radius:18px 18px 0 0;box-shadow:0 -8px 30px rgb(0 0 0/.22);transform:translateY(105%);transition:transform .25s ease;padding-bottom:env(safe-area-inset-bottom)}
+.sheet.on{transform:none}
+.sh-head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 4px 18px;font-size:17px}
+.sh-head .icon{background:var(--card);width:36px;height:36px}
+.sh-body{overflow-y:auto;padding:4px 18px 18px;font-size:16px;line-height:1.45}
+.bul{margin:0;padding-left:20px}
+.bul li{margin:0 0 9px}
+.bul li::marker{color:var(--red)}
+.sh-body input{width:100%;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:16px;margin:8px 0}
+.sh-note{font-size:13px;color:var(--mute);margin:8px 0 0}
+#aiTop .bul{font-size:15px}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){#reader{transition:none}.icon.spin svg{animation:none}}
 </style>
@@ -160,6 +176,11 @@ article h1{font:700 calc(var(--rs) + 7px)/1.25 var(--sys);letter-spacing:-.3px;m
     <div id="prog"></div>
   </div>
   <div class="rscroll" id="rScroll"><article id="rBody"></article></div>
+  <button class="fab" id="rAI"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.8 5.4L19 9l-5.2 1.6L12 16l-1.8-5.4L5 9l5.2-1.6zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z"/></svg>Tóm tắt ý chính</button>
+  <div class="sheet" id="aiSheet" aria-hidden="true">
+    <div class="sh-head"><b>Ý chính của bài</b><button class="icon" id="aiClose" aria-label="Đóng">✕</button></div>
+    <div class="sh-body" id="aiOut"></div>
+  </div>
 </div>
 
 <script>
@@ -259,20 +280,25 @@ function renderDigest() {
     return;
   }
   const stories = digest.stories.filter(s => state.src === 'all' || s.refs.some(r => r.source === state.src));
-  const n = state.dgOpen ? stories.length : Math.min(5, stories.length);
+  const LIMIT = 10, n = state.dgOpen ? stories.length : Math.min(LIMIT, stories.length);
+  const batches = new Set(stories.map(s => hhmm(s.first || digest.updated))).size;
+  let lastB = '';
   box.innerHTML = `<div class="digest">
     <div class="dg-head"><h2>Tin chính hôm nay</h2><small>AI tóm tắt · ${esc(ago(digest.updated))}</small></div>
     ${digest.overview ? `<p class="dg-over">${esc(digest.overview)}</p>` : ''}
-    ${stories.slice(0, n).map(s => {
+    ${stories.slice(0, n).map((s, j) => {
       const k = digest.stories.indexOf(s);
+      const b = hhmm(s.first || digest.updated);
+      const sep = batches > 1 && b !== lastB ? `<div class="dg-batch">${j === 0 ? 'Mới cập nhật' : 'Đăng'} lúc ${esc(b)}</div>` : '';
+      lastB = b;
       const bySrc = {}; s.refs.forEach(r => bySrc[r.source] = (bySrc[r.source] || 0) + 1);
-      return `<button class="story" data-story="${k}">
+      return sep + `<button class="story" data-story="${k}">
         <span class="st-cat">${esc(s.cat)} <span class="st-src">· ${Object.entries(bySrc).map(([src, c]) => esc(src) + (c > 1 ? ' (' + c + ')' : '')).join(', ')}</span></span>
         <span class="h">${esc(s.title)}</span>
         <span class="p">${esc(s.summary)}</span>
       </button>`;
     }).join('')}
-    ${stories.length > 5 ? `<button class="dg-more" id="dgMore">${state.dgOpen ? 'Thu gọn' : `Xem thêm ${stories.length - 5} tin chính`}</button>` : ''}
+    ${stories.length > LIMIT ? `<button class="dg-more" id="dgMore">${state.dgOpen ? 'Thu gọn' : `Xem thêm ${stories.length - LIMIT} tin chính trước đó`}</button>` : ''}
   </div>`;
 }
 
@@ -332,9 +358,10 @@ async function openArticle(id, storyIdx, push = true) {
   const story = R.story !== null ? digest?.stories?.[R.story] : null;
   const also = story && story.refs.length > 1 ? `<div class="also">Các bài cùng chuyện: ${story.refs.map(r => `<button data-also="${esc(r.id)}" aria-pressed="${r.id === id}">${esc(r.source)} · ${esc(hhmm(r.date))}</button>`).join('')}</div>` : '';
   const ai = story ? `<div class="aibox"><b>Tin chính · AI tóm tắt</b>${esc(story.summary)}</div>` : '';
-  const head = `${ai}${also}<div class="rmeta"><b>${esc(meta.source)}</b> · ${esc(ago(meta.date))}<span id="rmin"></span></div><h1>${esc(meta.title)}</h1>`;
+  const head = `${ai}${also}<div id="aiTop"></div><div class="rmeta"><b>${esc(meta.source)}</b> · ${esc(ago(meta.date))}<span id="rmin"></span></div><h1>${esc(meta.title)}</h1>`;
   const body = $('#rBody');
   body.innerHTML = head + '<div class="loading">Đang tải bài…</div>';
+  R.art = null; closeSheet(); $('#rAI').classList.remove('on');
   $('#rScroll').scrollTop = 0; $('#prog').style.width = '0';
   if (!R.el.classList.contains('open')) {
     R.el.classList.add('open'); R.el.setAttribute('aria-hidden', 'false'); document.body.classList.add('lock');
@@ -352,12 +379,16 @@ async function openArticle(id, storyIdx, push = true) {
   if (a) {
     body.innerHTML = head + (a.lead ? `<p class="lead">${esc(a.lead)}</p>` : '') + `<div class="body">${a.html}</div>` + foot;
     $('#rmin').textContent = ' · ' + Math.max(1, Math.round(a.words / 230)) + ' phút đọc';
+    R.art = { id, title: meta.title, text: ((a.lead || '') + '\n' + $('#rBody .body').innerText).trim() };
+    $('#rAI').classList.add('on');
+    const done = store.get('ai:' + id, null); if (done) showTop(done);
   } else {
     const sum = meta.summary || '';
     body.innerHTML = head + `<p class="lead">${esc(sum)}</p><p class="rmeta">Bài này chưa có bản đọc trong app (bài video hoặc mới đăng). Mở bài gốc để xem đầy đủ.</p>` + foot;
   }
 }
 function closeReader() {
+  closeSheet(); $('#rAI').classList.remove('on');
   R.el.classList.remove('open'); R.el.setAttribute('aria-hidden', 'true'); document.body.classList.remove('lock');
   R.id = null; renderList();
 }
@@ -387,6 +418,48 @@ $('#rScroll').addEventListener('scroll', e => {
     if (lockDir === 'x' && dx > 90) $('#rBack').click();
   });
 }
+
+/* ---------- Tóm tắt ý chính (qua Cloudflare Worker) ---------- */
+const bulHtml = b => `<ul class="bul">${b.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+function showTop(b) { const t = $('#aiTop'); if (t) t.innerHTML = `<div class="aibox"><b>Ý chính · AI tóm tắt</b>${bulHtml(b)}</div>`; }
+function openSheet() { $('#aiSheet').classList.add('on'); $('#aiSheet').setAttribute('aria-hidden', 'false'); $('#rAI').classList.remove('on'); }
+function closeSheet() { $('#aiSheet').classList.remove('on'); $('#aiSheet').setAttribute('aria-hidden', 'true'); if (R.art) $('#rAI').classList.add('on'); }
+function askPass(msg) {
+  $('#aiOut').innerHTML = `<p>${esc(msg || 'Nhập mật khẩu trạm tóm tắt (APP_PASS bạn đặt trên GitHub). Chỉ cần nhập 1 lần, lưu trên máy này.')}</p>
+    <input id="aiPassIn" type="password" autocomplete="current-password" placeholder="Mật khẩu"><button class="btn" id="aiPassOk" style="width:100%">Lưu và tóm tắt</button>`;
+  setTimeout(() => $('#aiPassIn')?.focus(), 250);
+}
+async function summarize() {
+  const art = R.art; if (!art) return;
+  openSheet();
+  const out = $('#aiOut'), done = store.get('ai:' + art.id, null);
+  if (done) { out.innerHTML = bulHtml(done); return; }
+  const url = data.cfg?.worker;
+  if (!url) { out.innerHTML = '<p>Chưa cài trạm tóm tắt (Cloudflare Worker). Xem hướng dẫn trong README của repo.</p>'; return; }
+  const pass = store.get('aiPass', '');
+  if (!pass) return askPass();
+  out.innerHTML = '<p class="loading">AI đang đọc bài…</p>';
+  try {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Pass': pass }, body: JSON.stringify({ title: art.title, text: art.text.slice(0, 16000) }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) { store.set('aiPass', ''); return askPass('Mật khẩu chưa đúng, nhập lại:'); }
+    if (!r.ok || !j.bullets?.length) throw new Error(j.error || 'HTTP ' + r.status);
+    store.set('ai:' + art.id, j.bullets);
+    const ids = store.get('aiIds', []).filter(x => x !== art.id); ids.push(art.id);           // giữ 300 bản gần nhất
+    ids.splice(0, Math.max(0, ids.length - 300)).forEach(x => { try { localStorage.removeItem('ai:' + x); } catch {} });
+    store.set('aiIds', ids);
+    if (R.art?.id === art.id) { out.innerHTML = bulHtml(j.bullets) + `<p class="sh-note">${esc(j.model || '')}</p>`; showTop(j.bullets); }
+  } catch (e) {
+    if (R.art?.id === art.id) out.innerHTML = `<p>Không tóm tắt được: ${esc(e.message)}</p><button class="btn" id="aiRetry" style="width:100%">Thử lại</button>`;
+  }
+}
+$('#rAI').addEventListener('click', summarize);
+$('#aiClose').addEventListener('click', closeSheet);
+$('#aiOut').addEventListener('click', e => {
+  if (e.target.id === 'aiRetry') summarize();
+  if (e.target.id === 'aiPassOk') { const v = $('#aiPassIn').value.trim(); if (v) { store.set('aiPass', v); summarize(); } }
+});
+$('#aiOut').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'aiPassIn') $('#aiPassOk').click(); });
 
 function toggleSave(id, btn) {
   if (!id) return;

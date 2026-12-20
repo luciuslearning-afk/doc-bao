@@ -118,7 +118,7 @@ async function pool(list, n, fn) {
 const readJson = async (u, d) => { try { return JSON.parse(await readFile(u, 'utf8')); } catch { return d; } };
 
 async function main() {
-  const { sources, chuyen_muc = [] } = JSON.parse(await readFile(new URL('sources.json', ROOT), 'utf8'));
+  const { sources, chuyen_muc = [], ai = {} } = JSON.parse(await readFile(new URL('sources.json', ROOT), 'utf8'));
   const byLink = new Map();
   const report = [];
   const jobs = sources.flatMap(s => s.feeds.map(f => ({ source: s.name, ...f })));
@@ -178,6 +178,7 @@ async function main() {
   await writeFile(new URL('site/news.json', ROOT), JSON.stringify({
     updated: new Date().toISOString(),
     sources: sources.map(s => s.name),
+    cfg: { worker: ai.worker_url || '' },   // trạm Cloudflare Worker cho nút tóm tắt bài
     cats: [...new Set([...chuyen_muc, ...jobs.map(j => j.cat)])].filter(c => jobs.some(j => j.cat === c)),
     items,
   }));

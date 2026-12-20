@@ -134,13 +134,22 @@ async function main() {
   const byId = new Map(items.map(i => [i.id, i]));
   const lines = items.map(i => `[${i.id}] ${i.source} · ${i.cats.join('/')} · ${i.title} — ${i.summary.slice(0, 160)}`).join('\n');
   const n = cfg.so_tin_chinh ?? 10;
+  // Tin chính đã đăng hôm nay (giờ Việt Nam): giữ lại, tin mới đẩy lên trên; sang ngày mới thì xoá
+  const vnDay = t => new Date(t + 7 * 3600e3).toISOString().slice(0, 10);
+  const today = vnDay(Date.now());
+  const kept = (prev?.stories || []).map(s => ({ ...s, first: s.first || prev.updated }))
+    .filter(s => vnDay(Date.parse(s.first)) === today);
+  const already = kept.length
+    ? ` Các tin chính ĐÃ ĐĂNG trước đó hôm nay (KHÔNG chọn lại; chỉ chọn lại nếu có diễn biến mới thật quan trọng): ${kept.map(s => '«' + s.title + '»').join('; ')}. ` +
+      `Hãy chọn tối đa ${n} sự kiện MỚI chưa có trong danh sách đó; nếu không đủ tin mới đáng kể thì trả ít hơn, có thể trả danh sách rỗng. tong_quan vẫn tóm gọn cả ngày.`
+    : '';
   const system =
     'Bạn là biên tập viên tin tức tiếng Việt. Từ danh sách bài báo được cho (mỗi dòng: [id] báo · chuyên mục · tiêu đề — tóm tắt), ' +
     `chọn ${n} sự kiện quan trọng nhất trong ngày đối với người đọc Việt Nam, xếp từ quan trọng nhất. ` +
     'Gộp các bài cùng nói về một sự kiện (kể cả khác báo) vào một mục và liệt kê đủ id của chúng. ' +
     'Ưu tiên tin được nhiều bài/nhiều báo đưa, tin thời sự, kinh tế, thế giới có tác động lớn; tránh tin giải trí vụn vặt trừ khi thật nổi bật. ' +
     'Chỉ dùng thông tin có trong danh sách, không suy đoán thêm. Viết trung tính, rõ ràng, tiếng Việt có dấu; bài tiếng Anh (CNBC, The Verge, Ars Technica…) cũng tóm tắt bằng tiếng Việt. ' +
-    `chu_de chọn trong: ${news.cats.join(', ')}.`;
+    `chu_de chọn trong: ${news.cats.join(', ')}.` + already;
   const user = `Thời điểm: ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}\n\n${lines}`;
 
   if (provider === 'openai') {                       // chẩn đoán khoá mà không in ra khoá
@@ -160,24 +169,35 @@ async function main() {
   try { out = parseJson(r.text); } catch { return keepPrev('Kết quả AI không phải JSON hợp lệ'); }
   if (!Array.isArray(out.tin)) return keepPrev('Kết quả AI thiếu danh sách tin');
 
+  const now = new Date().toISOString();
+  const fresh = out.tin.map(t => {
+    const refs = [...new Set(t.ids)].map(id => byId.get(id)).filter(Boolean)
+      .sort((a, b) => (b.full || 0) - (a.full || 0) || (b.date || '').localeCompare(a.date || ''));
+    return {
+      title: String(t.tieu_de), summary: String(t.tom_tat), cat: String(t.chu_de), first: now, updated: now,
+      image: refs.find(r => r.image)?.image || '',
+      refs: refs.map(r => ({ id: r.id, source: r.source, title: r.title, link: r.link, date: r.date, full: r.full || 0, summary: r.summary })),
+    };
+  }).filter(s => s.refs.length);
+  // Tin mới trùng bài với tin chính cũ = diễn biến mới: cập nhật tin cũ tại chỗ, không đăng thêm
+  const added = [];
+  for (const f of fresh) {
+    const old = kept.find(k => k.refs.some(r => f.refs.some(x => x.id === r.id)));
+    if (!old) { added.push(f); continue; }
+    const ids = new Set(old.refs.map(r => r.id));
+    Object.assign(old, { title: f.title, summary: f.summary, cat: f.cat, updated: now, refs: [...old.refs, ...f.refs.filter(r => !ids.has(r.id))] });
+  }
   const digest = {
-    updated: new Date().toISOString(),
+    updated: now,
     model: r.model,
-    overview: String(out.tong_quan || ''),
-    stories: out.tin.map(t => {
-      const refs = [...new Set(t.ids)].map(id => byId.get(id)).filter(Boolean)
-        .sort((a, b) => (b.full || 0) - (a.full || 0) || (b.date || '').localeCompare(a.date || ''));
-      return {
-        title: String(t.tieu_de), summary: String(t.tom_tat), cat: String(t.chu_de),
-        image: refs.find(r => r.image)?.image || '',
-        refs: refs.map(r => ({ id: r.id, source: r.source, title: r.title, link: r.link, date: r.date, full: r.full || 0 })),
-      };
-    }).filter(s => s.refs.length),
+    overview: String(out.tong_quan || prev?.overview || ''),
+    stories: [...added, ...kept].slice(0, 60),
   };
+  console.log(`Thêm ${added.length} tin chính mới, cập nhật ${fresh.length - added.length}, giữ ${kept.length} tin đã đăng hôm nay`);
   await writeFile(CACHE, JSON.stringify(digest));
   await writeFile(OUT, JSON.stringify(digest));
   console.log('Tổng quan:', digest.overview);
-  for (const st of digest.stories) console.log(`  • [${st.cat}] ${st.title} (${[...new Set(st.refs.map(r => r.source))].join(', ')}: ${st.refs.length} bài)\n    ${st.summary}`);
+  for (const st of added) console.log(`  • [${st.cat}] ${st.title} (${[...new Set(st.refs.map(r => r.source))].join(', ')}: ${st.refs.length} bài)\n    ${st.summary}`);
   console.log(`Tóm tắt ${digest.stories.length} tin chính bằng ${r.model}, ${items.length} bài đầu vào, token vào/ra: ${r.inTok}/${r.outTok}`);
 }
 

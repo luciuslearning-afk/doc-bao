@@ -22,10 +22,22 @@ Settings → Secrets and variables → Actions → **New repository secret**:
 
 Muốn tóm tắt ngay: Actions → *Lấy tin & cập nhật web* → Run workflow → tick *Tóm tắt AI lại ngay*. Xem log bước `node scripts/digest.mjs` nếu không thấy tin chính.
 
+## Nút «Tóm tắt ý chính» trong bài (Cloudflare Worker)
+
+Trình duyệt không gọi thẳng được API AI (khoá phải giấu, API chặn CORS), nên cần một trạm trung gian miễn phí trên Cloudflare (`cloudflare/worker.js`). Làm 1 lần:
+
+1. Tạo tài khoản ở dash.cloudflare.com, vào **Workers & Pages** một lần để nhận tên miền `*.workers.dev`.
+2. **My Profile → API Tokens → Create Token** → mẫu **Edit Cloudflare Workers** → tạo, chép token.
+3. Chép **Account ID** (trang Workers & Pages, cột bên phải).
+4. Thêm 3 secret trong GitHub: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `APP_PASS` (mật khẩu tự đặt để chỉ mình bạn dùng được trạm).
+5. Actions → **Triển khai trạm tóm tắt (Cloudflare Worker)** → Run workflow. Log in ra địa chỉ `https://doc-bao-ai.<tên>.workers.dev`.
+6. Ghi địa chỉ đó vào `ai.worker_url` trong `sources.json`. Lần đầu bấm nút trong app sẽ hỏi `APP_PASS`, nhập 1 lần là xong.
+
 ## Tuỳ chỉnh (`sources.json`)
 
 - `sources`: thêm/bớt báo, mỗi chuyên mục là một link RSS.
 - `ai.provider`, `ai.base_url`, `ai.models`: nơi gọi AI và danh sách model (model đầu lỗi thì tự thử model sau).
+- `ai.worker_url`: địa chỉ trạm tóm tắt từng bài (xem mục trên).
 - `ai.gio_tom_tat`: các giờ trong ngày (giờ Việt Nam) sẽ tóm tắt lại, mặc định `[8, 12, 15, 18, 21]`.
 
 Trang có `noindex` để không bị Google đưa vào kết quả tìm kiếm; nội dung bài là của các báo, chỉ dùng để đọc cá nhân.

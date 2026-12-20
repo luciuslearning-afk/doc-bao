@@ -52,7 +52,9 @@ export function extract(html, url) {
   let body, lead = '';
   if (rule) {
     body = doc.querySelector(rule.body);
-    lead = doc.querySelector(rule.lead)?.textContent.replace(/\s+/g, ' ').trim() || '';
+    const le = doc.querySelector(rule.lead);
+    le?.querySelectorAll('.location-stamp').forEach(e => e.append(' - '));
+    lead = le?.textContent.replace(/\s+/g, ' ').trim() || '';
     if (body) body.querySelectorAll(rule.drop).forEach(e => e.remove());
   }
   if (!body) {
