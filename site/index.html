@@ -538,12 +538,15 @@ function openStory(k) {
   const first = s.refs.find(ok) || s.refs[0];
   return openArticle(first.id, k);
 }
-function closeReader() {
+function closeReader(instant) {
   R.art = null; closeSheet();
+  if (instant) { R.el.classList.add('drag'); requestAnimationFrame(() => requestAnimationFrame(() => R.el.classList.remove('drag'))); }
+  R.el.style.transform = '';
   R.el.classList.remove('open'); R.el.setAttribute('aria-hidden', 'true'); document.body.classList.remove('lock');
   R.id = null; renderList();
 }
-addEventListener('popstate', () => { if (R.el.classList.contains('open')) closeReader(); });
+// Vuốt từ mép trái là cử chỉ "quay lại" của iPhone: iPhone đã tự diễn hoạt cảnh, app đóng bài ngay không trượt thêm
+addEventListener('popstate', () => { if (R.el.classList.contains('open')) closeReader(R.edge || Date.now() - (R.edgeAt || 0) < 1500); });
 $('#rBack').addEventListener('click', () => history.state?.reader ? history.back() : closeReader());
 $('#rSmall').addEventListener('click', () => setRs(rs - 1));
 $('#rBig').addEventListener('click', () => setRs(rs + 1));
@@ -556,7 +559,11 @@ $('#rScroll').addEventListener('scroll', e => {
 // Vuốt sang phải để quay lại
 {
   let x0 = 0, y0 = 0, dx = 0, on = false, lockDir = null;
-  R.el.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; dx = 0; on = true; lockDir = null; }, { passive: true });
+  R.el.addEventListener('touchstart', e => {
+    const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; dx = 0; lockDir = null;
+    R.edge = x0 < 30; if (R.edge) R.edgeAt = Date.now();
+    on = !R.edge;                                            // chạm từ mép trái: để iPhone tự xử lý
+  }, { passive: true });
   R.el.addEventListener('touchmove', e => {
     if (!on) return;
     const t = e.touches[0], ddx = t.clientX - x0, ddy = t.clientY - y0;
@@ -564,10 +571,14 @@ $('#rScroll').addEventListener('scroll', e => {
     if (lockDir !== 'x' || e.target.closest('table')) return;
     dx = Math.max(0, ddx); R.el.classList.add('drag'); R.el.style.transform = `translateX(${dx}px)`;
   }, { passive: true });
-  R.el.addEventListener('touchend', () => {
-    on = false; R.el.classList.remove('drag'); R.el.style.transform = '';
-    if (lockDir === 'x' && dx > 90) $('#rBack').click();
-  });
+  const end = () => {
+    R.edge = false;
+    if (!on) return; on = false;
+    R.el.classList.remove('drag');
+    if (lockDir === 'x' && dx > 90) { R.el.style.transform = 'translateX(102%)'; $('#rBack').click(); }   // trượt tiếp từ chỗ đang kéo
+    else R.el.style.transform = '';
+  };
+  R.el.addEventListener('touchend', end); R.el.addEventListener('touchcancel', end);
 }
 
 /* ---------- Tóm tắt ý chính (qua Cloudflare Worker) ---------- */
