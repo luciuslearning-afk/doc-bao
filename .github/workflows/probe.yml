@@ -9,8 +9,8 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci
       - run: |
-          cat > /tmp/p.mjs <<'X'
-          import { extract } from '/home/runner/work/doc-bao/doc-bao/scripts/article.mjs';
+          cat > p.mjs <<'X'
+          import { extract } from './scripts/article.mjs';
           import { JSDOM } from 'jsdom';
           const UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
           const x = await (await fetch('https://feeds.arstechnica.com/arstechnica/index',{headers:{'user-agent':UA}})).text();
@@ -25,4 +25,4 @@ jobs:
             console.log('  start:', a.html.slice(0,300).replace(/\n/g,' '));
           }
           X
-          node /tmp/p.mjs
+          node p.mjs
