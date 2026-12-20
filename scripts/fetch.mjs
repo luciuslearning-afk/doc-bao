@@ -1,8 +1,9 @@
 // Lấy tin từ các RSS trong sources.json, ghi ra site/news.json. Không cần thư viện ngoài (Node 20+).
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 
-const MAX_ITEMS = 800;
-const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+const MAX_ITEMS = 1500;
+// UA máy tính: VnExpress trả feed rỗng cho UA điện thoại
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 const decode = s => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
@@ -47,10 +48,20 @@ export function parseFeed(xml) {
   return items;
 }
 
-async function get(url) {
-  const r = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/rss+xml,application/xml,text/xml,*/*' }, signal: AbortSignal.timeout(20000) });
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  return r.text();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function getItems(url) {
+  let err;
+  for (let n = 0; n < 3; n++) {
+    if (n) await sleep(2000 * n);
+    try {
+      const r = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/rss+xml,application/xml,text/xml,*/*' }, signal: AbortSignal.timeout(20000) });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const items = parseFeed(await r.text());
+      if (items.length) return items;
+      err = new Error('feed rỗng');
+    } catch (e) { err = e; }
+  }
+  throw err;
 }
 
 async function main() {
@@ -58,9 +69,11 @@ async function main() {
   const byLink = new Map();
   const report = [];
   const jobs = sources.flatMap(s => s.feeds.map(f => ({ source: s.name, ...f })));
-  await Promise.all(jobs.map(async j => {
+  // Lấy lần lượt từng báo (2 feed một lúc) để không bị chặn vì gọi dồn dập
+  const queue = [...jobs];
+  await Promise.all([0, 1].map(async () => { for (let j; (j = queue.shift());) {
     try {
-      const items = parseFeed(await get(j.url));
+      const items = await getItems(j.url);
       report.push(`OK   ${j.source} / ${j.cat}: ${items.length}`);
       for (const it of items) {
         const key = it.link.split('?')[0];
@@ -71,7 +84,7 @@ async function main() {
     } catch (e) {
       report.push(`LỖI ${j.source} / ${j.cat}: ${e.message}`);
     }
-  }));
+  } }));
   console.log(report.sort().join('\n'));
   const items = [...byLink.values()]
     .filter(i => i.title)
