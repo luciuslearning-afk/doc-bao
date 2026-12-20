@@ -1,5 +1,7 @@
-// Gọi Claude tóm tắt các tin chính trong 24 giờ qua, gộp tin trùng giữa các báo.
-// Ghi ra site/digest.json. Bỏ qua nếu chưa có ANTHROPIC_API_KEY.
+// Gọi AI tóm tắt các tin chính trong 24 giờ qua, gộp tin trùng giữa các báo.
+// Ghi ra site/digest.json. Hai kiểu kết nối (chọn ở sources.json → ai.provider):
+//   "openai"    : API chuẩn OpenAI (vd aikeygiare.id.vn), khoá ở secret AI_API_KEY
+//   "anthropic" : Claude API, khoá ở secret ANTHROPIC_API_KEY
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import Anthropic from '@anthropic-ai/sdk';
 
@@ -31,6 +33,65 @@ const SCHEMA = {
   additionalProperties: false,
 };
 
+// Lấy JSON từ câu trả lời (bỏ ```json … ``` nếu model tự thêm)
+function parseJson(text) {
+  const t = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
+  try { return JSON.parse(t); } catch {}
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  return JSON.parse(t.slice(a, b + 1));
+}
+
+// API chuẩn OpenAI (/chat/completions). Thử lần lượt các model trong ai.models.
+async function callOpenAI(cfg, system, user) {
+  const base = (cfg.base_url || 'https://api.openai.com/v1').replace(/\/$/, '');
+  const models = cfg.models?.length ? cfg.models : [cfg.model];
+  const shape = 'Chỉ trả về JSON đúng dạng: {"tong_quan": string (1 câu tóm gọn ngày hôm nay), "tin": [{"tieu_de": string (dưới 14 chữ), "tom_tat": string (2-3 câu: chuyện gì, ai, con số chính, vì sao đáng chú ý), "chu_de": string, "ids": [string]}]}. Không viết gì ngoài JSON.';
+  let why = '';
+  for (const model of models) {
+    for (const jsonMode of [true, false]) {             // một số model không nhận response_format
+      try {
+        const res = await fetch(base + '/chat/completions', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + process.env.AI_API_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model, max_tokens: 8000, temperature: 0.3,
+            ...(jsonMode ? { response_format: { type: 'json_object' } } : {}),
+            messages: [{ role: 'system', content: system + ' ' + shape }, { role: 'user', content: user }],
+          }),
+          signal: AbortSignal.timeout(180000),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          why = `${model}: HTTP ${res.status} ${body.error?.code || ''} ${body.error?.message || ''}`.trim();
+          console.log('Lỗi AI', why);
+          if (res.status === 401 || res.status === 402) return { why };   // sai khoá / hết tiền: thử model khác cũng vô ích
+          if (res.status === 400 && jsonMode) continue;                  // thử lại không có response_format
+          break;                                                         // sang model kế tiếp
+        }
+        const c = body.choices?.[0];
+        if (c?.finish_reason === 'length') { why = `${model}: hết max_tokens`; break; }
+        return { text: c?.message?.content || '', model: body.model || model, inTok: body.usage?.prompt_tokens, outTok: body.usage?.completion_tokens };
+      } catch (e) { why = `${model}: ${e.message}`; console.log('Lỗi AI', why); break; }
+    }
+  }
+  return { why };
+}
+
+async function callClaude(cfg, system, user) {
+  const client = new Anthropic();
+  const res = await client.beta.messages.create({
+    model: cfg.model || 'claude-opus-5-5',
+    max_tokens: 16000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
+    system,
+    messages: [{ role: 'user', content: user }],
+  });
+  if (res.stop_reason === 'refusal' || res.stop_reason === 'max_tokens') return { why: `Claude dừng: ${res.stop_reason}` };
+  return { text: res.content.filter(b => b.type === 'text').map(b => b.text).join(''), model: res.model, inTok: res.usage.input_tokens, outTok: res.usage.output_tokens };
+}
+
 async function main() {
   const cfg = JSON.parse(await readFile(new URL('sources.json', ROOT), 'utf8')).ai || {};
   const news = await readJson(new URL('site/news.json', ROOT), null);
@@ -38,7 +99,9 @@ async function main() {
   await mkdir(new URL('cache/', ROOT), { recursive: true });
   const keepPrev = async why => { console.log(why); if (prev) await writeFile(OUT, JSON.stringify(prev)); };
 
-  if (!process.env.ANTHROPIC_API_KEY) return keepPrev('Chưa có ANTHROPIC_API_KEY, bỏ qua tóm tắt AI');
+  const provider = cfg.provider || 'anthropic';
+  const keyName = provider === 'openai' ? 'AI_API_KEY' : 'ANTHROPIC_API_KEY';
+  if (!process.env[keyName]) return keepPrev(`Chưa có ${keyName}, bỏ qua tóm tắt AI`);
   const everyH = cfg.moi_bao_nhieu_gio ?? 3;
   if (prev && Date.now() - Date.parse(prev.updated) < everyH * 3600e3 && !process.env.FORCE_DIGEST)
     return keepPrev(`Tóm tắt còn mới (${prev.updated}), dùng lại`);
@@ -48,32 +111,24 @@ async function main() {
   const byId = new Map(items.map(i => [i.id, i]));
   const lines = items.map(i => `[${i.id}] ${i.source} · ${i.cats.join('/')} · ${i.title} — ${i.summary.slice(0, 160)}`).join('\n');
   const n = cfg.so_tin_chinh ?? 10;
+  const system =
+    'Bạn là biên tập viên tin tức tiếng Việt. Từ danh sách bài báo được cho (mỗi dòng: [id] báo · chuyên mục · tiêu đề — tóm tắt), ' +
+    `chọn ${n} sự kiện quan trọng nhất trong ngày đối với người đọc Việt Nam, xếp từ quan trọng nhất. ` +
+    'Gộp các bài cùng nói về một sự kiện (kể cả khác báo) vào một mục và liệt kê đủ id của chúng. ' +
+    'Ưu tiên tin được nhiều bài/nhiều báo đưa, tin thời sự, kinh tế, thế giới có tác động lớn; tránh tin giải trí vụn vặt trừ khi thật nổi bật. ' +
+    'Chỉ dùng thông tin có trong danh sách, không suy đoán thêm. Viết trung tính, rõ ràng, tiếng Việt có dấu. ' +
+    `chu_de chọn trong: ${news.cats.join(', ')}.`;
+  const user = `Thời điểm: ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}\n\n${lines}`;
 
-  const client = new Anthropic();
-  const res = await client.beta.messages.create({
-    model: cfg.model || 'claude-opus-5-5',
-    max_tokens: 16000,
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
-    system:
-      'Bạn là biên tập viên tin tức tiếng Việt. Từ danh sách bài báo được cho (mỗi dòng: [id] báo · chuyên mục · tiêu đề — tóm tắt), ' +
-      `chọn ${n} sự kiện quan trọng nhất trong ngày đối với người đọc Việt Nam, xếp từ quan trọng nhất. ` +
-      'Gộp các bài cùng nói về một sự kiện (kể cả khác báo) vào một mục và liệt kê đủ id của chúng. ' +
-      'Ưu tiên tin được nhiều bài/nhiều báo đưa, tin thời sự, kinh tế, thế giới có tác động lớn; tránh tin giải trí vụn vặt trừ khi thật nổi bật. ' +
-      'Chỉ dùng thông tin có trong danh sách, không suy đoán thêm. Viết trung tính, rõ ràng, tiếng Việt có dấu. ' +
-      `chu_de chọn trong: ${news.cats.join(', ')}.`,
-    messages: [{ role: 'user', content: `Thời điểm: ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}\n\n${lines}` }],
-  });
-  if (res.stop_reason === 'refusal' || res.stop_reason === 'max_tokens') return keepPrev(`Claude dừng: ${res.stop_reason}`);
-  const text = res.content.filter(b => b.type === 'text').map(b => b.text).join('');
+  const r = provider === 'openai' ? await callOpenAI(cfg, system, user) : await callClaude(cfg, system, user);
+  if (!r.text) return keepPrev(r.why || 'AI không trả về nội dung');
   let out;
-  try { out = JSON.parse(text); } catch { return keepPrev('Kết quả AI không phải JSON hợp lệ'); }
+  try { out = parseJson(r.text); } catch { return keepPrev('Kết quả AI không phải JSON hợp lệ'); }
   if (!Array.isArray(out.tin)) return keepPrev('Kết quả AI thiếu danh sách tin');
 
   const digest = {
     updated: new Date().toISOString(),
-    model: res.model,
+    model: r.model,
     overview: String(out.tong_quan || ''),
     stories: out.tin.map(t => {
       const refs = [...new Set(t.ids)].map(id => byId.get(id)).filter(Boolean)
@@ -87,7 +142,7 @@ async function main() {
   };
   await writeFile(CACHE, JSON.stringify(digest));
   await writeFile(OUT, JSON.stringify(digest));
-  console.log(`Tóm tắt ${digest.stories.length} tin chính, ${items.length} bài đầu vào, token vào/ra: ${res.usage.input_tokens}/${res.usage.output_tokens}`);
+  console.log(`Tóm tắt ${digest.stories.length} tin chính bằng ${r.model}, ${items.length} bài đầu vào, token vào/ra: ${r.inTok}/${r.outTok}`);
 }
 
 main().catch(async e => {

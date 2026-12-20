@@ -257,7 +257,7 @@ function renderDigest() {
   const show = !state.q && state.src !== 'saved' && state.cat === (data.cats[0] || 'Mới nhất');
   if (!show) { box.innerHTML = ''; return; }
   if (!digest?.stories?.length) {
-    box.innerHTML = `<div class="digest"><div class="dg-head"><h2>Tin chính hôm nay</h2></div><p class="dg-note">Chưa có bản tóm tắt AI. Thêm khoá ANTHROPIC_API_KEY vào GitHub để bật (xem README).</p></div>`;
+    box.innerHTML = `<div class="digest"><div class="dg-head"><h2>Tin chính hôm nay</h2></div><p class="dg-note">Chưa có bản tóm tắt AI. Thêm khoá AI_API_KEY vào GitHub Secrets để bật (xem README).</p></div>`;
     return;
   }
   const stories = digest.stories.filter(s => state.src === 'all' || s.refs.some(r => r.source === state.src));

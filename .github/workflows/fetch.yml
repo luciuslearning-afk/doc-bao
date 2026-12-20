@@ -44,6 +44,7 @@ jobs:
       - run: node scripts/fetch.mjs
       - run: node scripts/digest.mjs
         env:
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           FORCE_DIGEST: ${{ inputs.force_digest && '1' || '' }}
       - uses: actions/upload-pages-artifact@v3
