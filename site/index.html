@@ -51,23 +51,27 @@ main{padding-bottom:calc(48px + env(safe-area-inset-bottom))}
 .newpill{color:var(--red);font-weight:700}
 
 /* Tin chính (AI) */
-.digest{margin:8px 0 4px;padding:14px 14px 4px;border-radius:18px;background:var(--card)}
+.digest{margin:8px 0 6px}
+.digest.empty{padding:14px;border-radius:18px;background:var(--card)}
 .dg-head{display:flex;align-items:baseline;gap:8px;justify-content:space-between}
 .dg-head h2{margin:0;font:700 calc(19px*var(--z))/1.2 var(--sys);letter-spacing:-.2px}
 .dg-head small{color:var(--mute);font-size:calc(12.5px*var(--z));white-space:nowrap}
 .dg-over{margin:4px 0 2px;color:var(--mute);font-size:calc(15px*var(--z));line-height:1.3333}
-.story{display:block;width:100%;text-align:start;border:0;background:none;padding:11px 0;border-top:1px solid var(--line)}
-.story:first-of-type{border-top:0}
+.cards{display:flex;align-items:flex-start;gap:10px;overflow-x:auto;overflow-y:hidden;transition:height .25s ease;scroll-snap-type:x mandatory;scroll-padding-inline:16px;padding:10px 16px 4px;margin:0 -16px;scrollbar-width:none;overscroll-behavior-x:contain}
+.cards::-webkit-scrollbar{display:none}
+.card{flex:0 0 86%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;text-align:start;border:0;border-radius:18px;background:var(--card);padding:14px 16px 12px;color:inherit}
+.card .top2{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .st-cat{font-size:calc(12px*var(--z));font-weight:700;color:var(--red)}
-.st-src{font-size:calc(12px*var(--z));color:var(--mute);font-weight:500}
-.story .h{display:block;margin:2px 0 3px;font:600 calc(16px*var(--z))/1.3125 var(--sys)}
-.story .p{display:block;margin:0 0 4px;font-size:calc(15px*var(--z));line-height:1.3333;color:light-dark(#3a3a3a,#c9c9c5)}
-.refs{display:flex;flex-wrap:wrap;gap:6px}
-.ref{font-size:calc(12.5px*var(--z));font-weight:600;border-radius:999px;padding:3px 10px;background:var(--bg);border:1px solid var(--line)}
-.dg-more{width:100%;height:44px;border:0;background:none;color:var(--red);font-weight:700;border-top:1px solid var(--line)}
-.dg-note{font-size:calc(13px*var(--z));color:var(--mute);padding:12px 0}
-.dg-batch{font-size:calc(12px*var(--z));font-weight:700;color:var(--mute);padding:12px 0 0;border-top:1px solid var(--line)}
-.dg-batch+.story{border-top:0}
+.st-new{font-size:calc(11px*var(--z));font-weight:700;color:#fff;background:var(--red);border-radius:5px;padding:1px 6px}
+.st-time{font-size:calc(12px*var(--z));color:var(--mute);margin-left:auto}
+.card .h{display:block;margin:6px 0 6px;font:700 calc(18px*var(--z))/1.28 var(--sys);letter-spacing:-.2px}
+.card .p{display:block;margin:0 0 10px;font-size:calc(15px*var(--z));line-height:1.4;color:light-dark(#3a3a3a,#c9c9c5)}
+.card .ft{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px solid var(--line);font-size:calc(12.5px*var(--z));color:var(--mute)}
+.card .ft b{color:var(--red);white-space:nowrap}
+.dg-nav{display:flex;align-items:center;justify-content:center;gap:5px;padding:8px 0 2px;min-height:14px}
+.dg-nav i{width:6px;height:6px;border-radius:3px;background:var(--line);transition:width .2s,background .2s}
+.dg-nav i.on{width:18px;background:var(--red)}
+.dg-count{font-size:calc(12px*var(--z));color:var(--mute);font-weight:600;font-variant-numeric:tabular-nums}
 
 /* Dòng tin */
 .group{position:sticky;top:var(--hh,150px);z-index:2;background:var(--bg);font-size:calc(12.5px*var(--z));font-weight:700;color:var(--mute);padding:14px 0 6px;border-bottom:1px solid var(--line)}
@@ -298,30 +302,39 @@ function renderDigest() {
   const show = !state.q && state.src !== 'saved' && state.cat === (data.cats[0] || 'Mới nhất');
   if (!show) { box.innerHTML = ''; return; }
   if (!digest?.stories?.length) {
-    box.innerHTML = `<div class="digest"><div class="dg-head"><h2>Tin chính hôm nay</h2></div><p class="dg-note">Chưa có bản tóm tắt AI. Thêm khoá AI_API_KEY vào GitHub Secrets để bật (xem README).</p></div>`;
+    box.innerHTML = `<div class="digest empty"><div class="dg-head"><h2>Tin chính hôm nay</h2></div><p class="dg-note">Chưa có bản tóm tắt AI. Thêm khoá AI_API_KEY vào GitHub Secrets để bật (xem README).</p></div>`;
     return;
   }
   const stories = digest.stories.filter(s => state.src === 'all' || s.refs.some(r => r.source === state.src));
-  const LIMIT = 10, n = state.dgOpen ? stories.length : Math.min(LIMIT, stories.length);
+  const newest = stories.length ? hhmm(stories[0].first || digest.updated) : '';
   const batches = new Set(stories.map(s => hhmm(s.first || digest.updated))).size;
-  let lastB = '';
+  const dots = stories.length <= 12;
   box.innerHTML = `<div class="digest">
     <div class="dg-head"><h2>Tin chính hôm nay</h2><small>AI tóm tắt · ${esc(ago(digest.updated))}</small></div>
     ${digest.overview ? `<p class="dg-over">${esc(digest.overview)}</p>` : ''}
-    ${stories.slice(0, n).map((s, j) => {
-      const k = digest.stories.indexOf(s);
-      const b = hhmm(s.first || digest.updated);
-      const sep = batches > 1 && b !== lastB ? `<div class="dg-batch">${j === 0 ? 'Mới cập nhật' : 'Đăng'} lúc ${esc(b)}</div>` : '';
-      lastB = b;
+    <div class="cards" id="cards">${stories.map(s => {
+      const k = digest.stories.indexOf(s), b = hhmm(s.first || digest.updated);
       const bySrc = {}; s.refs.forEach(r => bySrc[r.source] = (bySrc[r.source] || 0) + 1);
-      return sep + `<button class="story" data-story="${k}">
-        <span class="st-cat">${esc(s.cat)} <span class="st-src">· ${Object.entries(bySrc).map(([src, c]) => esc(src) + (c > 1 ? ' (' + c + ')' : '')).join(', ')}</span></span>
+      return `<button class="card" data-story="${k}">
+        <span class="top2"><span class="st-cat">${esc(s.cat)}</span>${batches > 1 && b === newest ? '<span class="st-new">Mới</span>' : ''}<span class="st-time">${esc(b)}</span></span>
         <span class="h">${esc(s.title)}</span>
         <span class="p">${esc(s.summary)}</span>
+        <span class="ft"><span>${Object.entries(bySrc).map(([src, c]) => esc(src) + (c > 1 ? ' (' + c + ')' : '')).join(', ')}</span><b>Đọc bài ›</b></span>
       </button>`;
-    }).join('')}
-    ${stories.length > LIMIT ? `<button class="dg-more" id="dgMore">${state.dgOpen ? 'Thu gọn' : `Xem thêm ${stories.length - LIMIT} tin chính trước đó`}</button>` : ''}
+    }).join('')}</div>
+    <div class="dg-nav" id="dgNav">${dots ? stories.map((_, j) => `<i${j === 0 ? ' class="on"' : ''}></i>`).join('') : `<span class="dg-count">1 / ${stories.length}</span>`}</div>
   </div>`;
+  const cards = $('#cards'), nav = $('#dgNav');
+  const idx = () => { const c = cards.children[0]; return c ? Math.round(cards.scrollLeft / (c.offsetWidth + 10)) : 0; };
+  const mark = () => {
+    const i = Math.min(stories.length - 1, idx()); state.dgIdx = i;
+    const cur = cards.children[i]; if (cur) cards.style.height = cur.offsetHeight + 14 + 'px';   // khung co theo thẻ đang xem
+    if (dots) [...nav.children].forEach((d, j) => d.classList.toggle('on', j === i));
+    else nav.firstElementChild.textContent = `${i + 1} / ${stories.length}`;
+  };
+  cards.addEventListener('scroll', () => requestAnimationFrame(mark), { passive: true });
+  if (state.dgIdx && cards.children[state.dgIdx]) cards.scrollLeft = state.dgIdx * (cards.children[0].offsetWidth + 10);
+  mark();
 }
 
 function renderChrome() {
@@ -517,7 +530,6 @@ document.addEventListener('click', e => {
   if (d.next) return openArticle(d.next, null, false);
   if (d.src) { state.src = d.src; state.shown = PAGE; store.set('src', state.src); renderAll(); scrollTo(0, 0); return; }
   if (d.cat) { state.cat = d.cat; state.shown = PAGE; store.set('cat', state.cat); renderAll(); scrollTo(0, 0); return; }
-  if (t.id === 'dgMore') { state.dgOpen = !state.dgOpen; renderDigest(); }
 });
 $('#btnReload').addEventListener('click', () => load(true));
 // Giao diện sáng/tối và cỡ chữ toàn app
