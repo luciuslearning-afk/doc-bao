@@ -44,7 +44,8 @@ function lastSlot(hours, now = Date.now()) {
 
 // Khoá dán vào GitHub Secrets hay bị ngắt dòng/dính khoảng trắng (copy từ Telegram): bỏ hết khoảng trắng
 function apiKey() {
-  return (process.env.AI_API_KEY || '').replace(/\s+/g, '');
+  const raw = (process.env.AI_API_KEY || '').replace(/\s+/g, '');
+  return (raw.match(/mk-[A-Za-z0-9_.-]+/) || [raw])[0];   // bỏ "Bearer", dấu nháy… nếu lỡ dán kèm
 }
 
 // Lấy JSON từ câu trả lời (bỏ ```json … ``` nếu model tự thêm)
@@ -137,7 +138,14 @@ async function main() {
 
   if (provider === 'openai') {                       // chẩn đoán khoá mà không in ra khoá
     const raw = process.env.AI_API_KEY, k = apiKey();
-    if (raw !== k) console.log(`Khoá có ${raw.length - k.length} ký tự khoảng trắng/xuống dòng thừa, đã bỏ (khoá dùng dài ${k.length} ký tự)`);
+    // Chẩn đoán khoá mà không in khoá ra log
+    console.log(`Khoá: dài ${raw.length}, dùng ${k.length} ký tự; mk-live-: ${k.startsWith('mk-live-')}; có khoảng trắng: ${/\s/.test(raw)}; có "Bearer": ${/bearer/i.test(raw)}; có dấu nháy: ${/["'`]/.test(raw)}; ký tự khác chữ/số/-/_: ${/[^A-Za-z0-9_-]/.test(k)}`);
+    try {
+      const base = (cfg.base_url || '').replace(/\/$/, '');
+      const m = await fetch(base + '/models', { headers: { Authorization: 'Bearer ' + k }, signal: AbortSignal.timeout(20000) });
+      const j = await m.json().catch(() => ({}));
+      console.log(`Kiểm tra /models: HTTP ${m.status}` + (m.ok ? `, khoá dùng được ${(j.data || []).length} model: ${(j.data || []).map(x => x.id).slice(0, 10).join(', ')}` : ` ${j.error?.code || ''}`));
+    } catch (e) { console.log('Kiểm tra /models lỗi:', e.message); }
   }
   const r = provider === 'openai' ? await callOpenAI(cfg, system, user) : await callClaude(cfg, system, user);
   if (!r.text) return keepPrev(r.why || 'AI không trả về nội dung');
