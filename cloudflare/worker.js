@@ -28,7 +28,7 @@ const UA = 'DocBao/1.0 (trinh doc bao ca nhan)';
 // Gọi AI (chuẩn OpenAI), thử lần lượt các model; gói không có model nào thì dùng model gói cho phép
 async function chat(base, key, messages, max_tokens) {
   const models = [...MODELS];
-  let last = '', extended = false;
+  const errs = []; let extended = false;
   for (let i = 0; i < models.length && i < 6; i++) {
     const model = models[i];
     try {
@@ -39,7 +39,7 @@ async function chat(base, key, messages, max_tokens) {
       });
       const body = await r.json().catch(() => ({}));
       if (!r.ok) {
-        last = `${model}: ${r.status} ${body.error?.code || ''}`;
+        errs.push(`${model}: ${r.status} ${body.error?.code || ''} ${String(body.error?.message || '').slice(0, 120)}`.trim());
         if (r.status === 401) break;
         if (r.status === 403 && !extended) {
           extended = true;
@@ -53,10 +53,10 @@ async function chat(base, key, messages, max_tokens) {
       }
       const text = (body.choices?.[0]?.message?.content || '').trim();
       if (text) return { text, model: body.model || model };
-      last = `${model}: trả về rỗng`;
-    } catch (e) { last = `${model}: ${e.message}`; }
+      errs.push(`${model}: trả về rỗng (${body.choices?.[0]?.finish_reason || '?'})`);
+    } catch (e) { errs.push(`${model}: ${e.message}`); }
   }
-  throw new Error(last);
+  throw new Error(errs.join(' | '));
 }
 
 // Tìm web: Tavily nếu có khoá, không thì Wikipedia (API chính thức, không cần khoá)
