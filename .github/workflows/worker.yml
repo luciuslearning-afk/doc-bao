@@ -86,5 +86,5 @@ jobs:
           curl -s -X POST -H 'Content-Type: application/json' -H "X-App-Pass: $P" --data @/tmp/b.json $U | jq -c '{so_y: (.bullets|length), model, error}'
           jq -n --arg t "$T" '{title:"Thử",text:$t,question:"Lãi suất điều hành có thay đổi không?"}' > /tmp/q.json
           curl -s -X POST -H 'Content-Type: application/json' -H "X-App-Pass: $P" --data @/tmp/q.json $U | jq -c '{tra_loi: (.answer // "" | .[0:120]), model, tim_qua: .via, so_nguon: (.sources // [] | length), error}'
-          jq -n --arg t "$T" '{title:"Thử",text:$t,question:"GDP Việt Nam năm 2024 là bao nhiêu USD?"}' > /tmp/s.json
+          jq -n --arg t "$T" '{title:"Thử",text:$t,question:"Xuất khẩu của Việt Nam năm 2025 sang các thị trường lớn là bao nhiêu?"}' > /tmp/s.json
           curl -s -X POST -H 'Content-Type: application/json' -H "X-App-Pass: $P" --data @/tmp/s.json $U | jq -c '{tra_loi: (.answer // "" | .[0:200]), tim_qua: .via, nguon: [.sources[]?.url], error}'
