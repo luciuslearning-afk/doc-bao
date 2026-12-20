@@ -43,7 +43,30 @@ export function parseDate(raw) {
 const strip = html => decode(html.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
 export const idOf = link => createHash('sha1').update(link.split('?')[0]).digest('hex').slice(0, 12);
 
+// Feed Atom (vd The Verge): <entry> thay cho <item>
+function parseAtom(xml) {
+  const items = [];
+  for (const m of xml.matchAll(/<entry[\s>][\s\S]*?<\/entry>/gi)) {
+    const it = m[0];
+    const link = decode((it.match(/<link[^>]*rel=["']alternate["'][^>]*href=["']([^"']+)/i) || it.match(/<link[^>]*href=["']([^"']+)/i) || [])[1] || '').trim();
+    if (!link) continue;
+    let body = tag(it, 'summary') || tag(it, 'content');
+    if (/&lt;/.test(body)) body = decode(body);
+    const image = attr(it, 'media:thumbnail', 'url') || attr(it, 'media:content', 'url') || attr(body, 'img', 'src');
+    const d = parseDate(tag(it, 'published') || tag(it, 'updated'));
+    items.push({
+      title: strip(tag(it, 'title')),
+      link,
+      summary: strip(body).slice(0, 400),
+      image: /^https?:/.test(image) ? image : '',
+      date: isNaN(d) ? null : d.toISOString(),
+    });
+  }
+  return items;
+}
+
 export function parseFeed(xml) {
+  if (!/<item[\s>]/i.test(xml) && /<entry[\s>]/i.test(xml)) return parseAtom(xml);
   const items = [];
   for (const m of xml.matchAll(/<item[\s>][\s\S]*?<\/item>/gi)) {
     const it = m[0];

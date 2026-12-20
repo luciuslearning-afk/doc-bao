@@ -5,6 +5,7 @@ import { Readability } from '@mozilla/readability';
 // Quy tắc riêng cho từng báo; báo khác dùng Readability.
 const RULES = [
   { host: 'vnexpress.net', body: 'article.fck_detail', lead: 'p.description', drop: 'h1, p.description, .box-tinlienquan, [data-vid], .box_brief_info, .list-news, .width_common.box-banner' },
+  { host: 'cafef.vn', body: '.detail-content[data-role=content], .detail-content', lead: 'h2.sapo, .sapo', drop: '[type=RelatedNewsBox], .link-content-footer, .VCSortableInPreviewMode[type=VideoStream]' },
   { host: 'tuoitre.vn', body: '.detail-content[data-role=content]', lead: '.detail-sapo', drop: '[type=RelatedNewsBox], [type=VideoStream], .relate-container, .VCCorpBox, .kbwscwl-relatedbox' },
 ];
 
