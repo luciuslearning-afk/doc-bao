@@ -151,7 +151,8 @@ article h1{font:700 calc(var(--rs) + 7px)/1.25 var(--sys);letter-spacing:-.3px;m
 .bul li::marker{color:var(--red)}
 .sh-body input{width:100%;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:max(16px,calc(16px*var(--z)));margin:8px 0}
 .sh-note{font-size:calc(13px*var(--z));color:var(--mute);margin:8px 0 0}
-#aiTop .bul{font-size:calc(15px*var(--z))}
+#aiTop .bul,#aiOut>.bul{font:400 var(--rs)/1.5 var(--sys)}            /* kết quả tóm tắt: cùng chữ, cùng cỡ với bài (theo A−/A+) */
+#aiTop .bul li,#aiOut>.bul li{margin-bottom:.55em}
 .rbar{gap:4px}
 .aibtn+.aibtn{margin-left:2px}
 @media(max-width:400px){.aibtn{padding:0 10px 0 8px;gap:4px}.rbar .icon{width:36px}.rbar .back{padding-right:4px}}
