@@ -42,10 +42,9 @@ function lastSlot(hours, now = Date.now()) {
   return best;
 }
 
-// Khoá dán vào GitHub Secrets hay bị dính khoảng trắng/xuống dòng: lấy đúng phần mk-… nếu có
+// Khoá dán vào GitHub Secrets hay bị ngắt dòng/dính khoảng trắng (copy từ Telegram): bỏ hết khoảng trắng
 function apiKey() {
-  const raw = process.env.AI_API_KEY || '';
-  return (raw.match(/mk-[A-Za-z0-9_-]+/) || [raw.trim().split(/\s+/)[0] || ''])[0];
+  return (process.env.AI_API_KEY || '').replace(/\s+/g, '');
 }
 
 // Lấy JSON từ câu trả lời (bỏ ```json … ``` nếu model tự thêm)
@@ -138,7 +137,7 @@ async function main() {
 
   if (provider === 'openai') {                       // chẩn đoán khoá mà không in ra khoá
     const raw = process.env.AI_API_KEY, k = apiKey();
-    console.log(`Khoá: ${raw.split(/\r?\n/).length} dòng, dài ${raw.length} ký tự; dùng phần dài ${k.length}, bắt đầu bằng mk-live-: ${k.startsWith('mk-live-')}, ký tự lạ: ${/[^A-Za-z0-9_-]/.test(k)}`);
+    if (raw !== k) console.log(`Khoá có ${raw.length - k.length} ký tự khoảng trắng/xuống dòng thừa, đã bỏ (khoá dùng dài ${k.length} ký tự)`);
   }
   const r = provider === 'openai' ? await callOpenAI(cfg, system, user) : await callClaude(cfg, system, user);
   if (!r.text) return keepPrev(r.why || 'AI không trả về nội dung');
