@@ -20,8 +20,9 @@ const PLAN =
   'Bạn quyết định có cần tra cứu thêm trên mạng để trả lời câu hỏi của người đọc về một bài báo hay không. ' +
   'Cần tra cứu khi câu hỏi hỏi số liệu, sự kiện, mốc thời gian, người, tổ chức hoặc so sánh mà bài không có đủ. ' +
   'Không cần khi câu hỏi chỉ hỏi về nội dung có sẵn trong bài hoặc nhờ giải thích chung. ' +
-  'Chỉ trả về JSON: {"queries": [chuỗi]} gồm 0–2 truy vấn tìm kiếm ngắn, cụ thể (có năm, tên riêng; viết bằng ngôn ngữ dễ ra kết quả nhất, ' +
-  'thường là tiếng Anh cho số liệu quốc tế, tiếng Việt cho chuyện trong nước). Không viết gì khác.';
+  'Chỉ trả về JSON: {"queries": [chuỗi], "wiki": [chuỗi]}. "queries": 0–2 truy vấn tìm kiếm ngắn, cụ thể (có năm, tên riêng; viết bằng ngôn ngữ dễ ra kết quả nhất, ' +
+  'thường là tiếng Anh cho số liệu quốc tế, tiếng Việt cho chuyện trong nước). "wiki": 0–2 tên bài Wikipedia tiếng Anh dễ chứa câu trả lời nhất ' +
+  '(ví dụ "Economy of Vietnam", "List of countries by GDP (nominal)"). Không cần tra cứu thì cả hai để rỗng. Không viết gì khác.';
 const UA = 'DocBao/1.0 (trinh doc bao ca nhan)';
 
 // Gọi AI (chuẩn OpenAI), thử lần lượt các model; gói không có model nào thì dùng model gói cho phép
@@ -59,11 +60,11 @@ async function chat(base, key, messages, max_tokens) {
 }
 
 // Tìm web: Tavily nếu có khoá, không thì Wikipedia (API chính thức, không cần khoá)
-async function search(env, queries) {
+async function search(env, queries, wiki = [], question = '') {
   const out = [], seen = new Set();
   const add = r => { if (r.url && !seen.has(r.url) && out.length < 8) { seen.add(r.url); out.push(r); } };
   if (env.TAVILY_API_KEY) {
-    await Promise.all(queries.map(async q => {
+    await Promise.all((queries.length ? queries : wiki).map(async q => {
       try {
         const r = await fetch('https://api.tavily.com/search', {
           method: 'POST',
@@ -76,19 +77,25 @@ async function search(env, queries) {
     }));
     return { via: 'tavily', results: out };
   }
-  for (const q of queries) {
-    for (const lang of /[à-ỹđ]/i.test(q) ? ['vi', 'en'] : ['en', 'vi']) {
-      try {
-        const api = `https://${lang}.wikipedia.org/w/api.php`;
-        const s = await (await fetch(`${api}?action=query&list=search&format=json&srlimit=3&srsearch=${encodeURIComponent(q)}`, { headers: { 'User-Agent': UA } })).json();
-        const titles = (s.query?.search || []).map(x => x.title);
-        if (!titles.length) continue;
-        const e = await (await fetch(`${api}?action=query&prop=extracts&exintro=1&explaintext=1&format=json&titles=${encodeURIComponent(titles.join('|'))}`, { headers: { 'User-Agent': UA } })).json();
-        Object.values(e.query?.pages || {}).forEach(pg => add({ title: pg.title + ' (Wikipedia)', url: `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(pg.title.replace(/ /g, '_'))}`, text: String(pg.extract || '').slice(0, 1500) }));
-        break;
-      } catch {}
-    }
-  }
+  // Wikipedia: lấy cả bài rồi chọn các đoạn sát câu hỏi nhất (có số, năm, từ khoá)
+  const terms = [...new Set(`${question} ${queries.join(' ')} ${wiki.join(' ')}`.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || [])];
+  const pick = txt => {
+    const paras = String(txt).split(/\n+/).map(x => x.trim()).filter(x => x.length > 40);
+    const score = t => { const l = t.toLowerCase(); return terms.reduce((n, w) => n + (l.includes(w) ? (/^\d+$/.test(w) ? 3 : 1) : 0), 0) + (/\d/.test(t) ? 1 : 0); };
+    const top = paras.map((t, i) => ({ t, i, s: score(t) })).sort((a, b) => b.s - a.s || a.i - b.i).slice(0, 6).sort((a, b) => a.i - b.i);
+    let o = ''; for (const x of top) { if (o.length + x.t.length > 2500) break; o += x.t + '\n'; } return o.trim() || paras.slice(0, 3).join('\n').slice(0, 2500);
+  };
+  const page = async (lang, q, find) => {
+    const api = `https://${lang}.wikipedia.org/w/api.php`, h = { headers: { 'User-Agent': UA } };
+    let t = q;
+    if (find) { const s = await (await fetch(`${api}?action=query&list=search&format=json&srlimit=1&srsearch=${encodeURIComponent(q)}`, h)).json(); t = s.query?.search?.[0]?.title; if (!t) return; }
+    const e = await (await fetch(`${api}?action=query&prop=extracts&explaintext=1&redirects=1&format=json&titles=${encodeURIComponent(t)}`, h)).json();
+    const pg = Object.values(e.query?.pages || {})[0];
+    if (!pg || pg.missing !== undefined || !pg.extract) return;
+    add({ title: pg.title + ' (Wikipedia)', url: `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(pg.title.replace(/ /g, '_'))}`, text: pick(pg.extract) });
+  };
+  const jobs = [...wiki.map(t => ['en', t, false]), ...queries.map(q => [/[à-ỹđ]/i.test(q) ? 'vi' : 'en', q, true])].slice(0, 4);
+  await Promise.all(jobs.map(j => page(...j).catch(() => {})));
   return { via: 'wikipedia', results: out };
 }
 
@@ -116,21 +123,24 @@ export default {
     let sources = [], via = null, messages;
     if (ask) {
       // Bước 1: AI tự quyết có cần tìm web không và tìm gì
-      let queries = [];
+      let queries = [], wiki = [];
       try {
         const plan = await chat(base, key, [{ role: 'system', content: PLAN },
           { role: 'user', content: `Bài báo: ${String(title).slice(0, 300)}\n${String(text).slice(0, 2500)}\n\nCác câu hỏi trước: ${hist.filter(m => m.role === 'user').map(m => m.content).join(' | ') || '(không có)'}\n\nCâu hỏi: ${ask}` }], 2000);
-        queries = (JSON.parse(plan.text.slice(plan.text.indexOf('{'), plan.text.lastIndexOf('}') + 1)).queries || []).map(String).filter(Boolean).slice(0, 2);
+        const p = JSON.parse(plan.text.slice(plan.text.indexOf('{'), plan.text.lastIndexOf('}') + 1));
+        queries = (p.queries || []).map(String).filter(Boolean).slice(0, 2);
+        wiki = (p.wiki || []).map(String).filter(Boolean).slice(0, 2);
       } catch {}
       // Bước 2: tìm
       let found = '';
-      if (queries.length) {
-        const r = await search(env, queries);
+      if (queries.length || wiki.length) {
+        const r = await search(env, queries, wiki, ask);
         via = r.via; sources = r.results.map(({ title, url }) => ({ title, url }));
-        if (r.results.length) found = '\n\nKẾT QUẢ TÌM TRÊN MẠNG (' + (via === 'tavily' ? 'web' : 'Wikipedia') + ', truy vấn: ' + queries.join(' ; ') + '):\n' +
+        if (r.results.length) found = '\n\nKẾT QUẢ TÌM TRÊN MẠNG (' + (via === 'tavily' ? 'web' : 'Wikipedia') + ', truy vấn: ' + [...queries, ...wiki].join(' ; ') + '):\n' +
           r.results.map((x, i) => `[${i + 1}] ${x.title} — ${x.url}\n${x.text}`).join('\n\n');
       }
-      messages = [{ role: 'system', content: ASK + (found ? ' Có kèm kết quả tìm trên mạng: dùng chúng khi bài không đủ, ghi nguồn bằng số trong ngoặc vuông như [1], [2] ngay sau thông tin lấy từ đó; nếu các nguồn mâu thuẫn hoặc chưa phải số chính thức thì nói rõ. Không dẫn nguồn không có trong danh sách.' : '') },
+      messages = [{ role: 'system', content: ASK + (found ? ' Có kèm kết quả tìm trên mạng: dùng chúng khi bài không đủ, ghi nguồn bằng số trong ngoặc vuông như [1], [2] ngay sau thông tin lấy từ đó; nếu các nguồn mâu thuẫn hoặc chưa phải số chính thức thì nói rõ. Không dẫn nguồn không có trong danh sách.' : '') +
+        ' Nếu bài và kết quả tìm kiếm đều không có câu trả lời nhưng bạn biết khá chắc, vẫn trả lời và mở đầu bằng "Theo hiểu biết của AI (có thể chưa cập nhật):", ghi số liệu là ước tính kèm năm.' },
         { role: 'user', content: 'Bài báo đang đọc:\n\n' + article + found }, { role: 'assistant', content: 'Tôi đã đọc bài' + (found ? ' và các kết quả tìm kiếm' : '') + '. Bạn muốn hỏi gì?' },
         ...hist, { role: 'user', content: ask }];
     } else messages = [{ role: 'system', content: PROMPT }, { role: 'user', content: article }];
