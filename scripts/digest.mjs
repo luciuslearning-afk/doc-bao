@@ -56,13 +56,25 @@ function parseJson(text) {
   return JSON.parse(t.slice(a, b + 1));
 }
 
+// Danh sách model khoá được dùng (GET /models), ưu tiên dòng cân bằng giá/chất lượng.
+async function allowedModels(base) {
+  try {
+    const r = await fetch(base + '/models', { headers: { Authorization: 'Bearer ' + apiKey() }, signal: AbortSignal.timeout(20000) });
+    const ids = ((await r.json()).data || []).map(x => x.id);
+    const rank = m => /sonnet|flash|pro|gpt-5(?!.*mini)/i.test(m) ? 0 : /opus/i.test(m) ? 1 : 2;
+    return ids.sort((a, b) => rank(a) - rank(b));
+  } catch { return []; }
+}
+
 // API chuẩn OpenAI (/chat/completions). Thử lần lượt các model trong ai.models.
 async function callOpenAI(cfg, system, user) {
   const base = (cfg.base_url || 'https://api.openai.com/v1').replace(/\/$/, '');
-  const models = cfg.models?.length ? cfg.models : [cfg.model];
+  const models = [...(cfg.models?.length ? cfg.models : [cfg.model])];
+  let extended = false;
   const shape = 'Chỉ trả về JSON đúng dạng: {"tong_quan": string (1 câu tóm gọn ngày hôm nay), "tin": [{"tieu_de": string (dưới 14 chữ), "tom_tat": string (2-3 câu: chuyện gì, ai, con số chính, vì sao đáng chú ý), "chu_de": string, "ids": [string]}]}. Không viết gì ngoài JSON.';
   let why = '';
-  for (const model of models) {
+  for (let mi = 0; mi < models.length; mi++) {
+    const model = models[mi];
     for (const jsonMode of [true, false]) {             // một số model không nhận response_format
       try {
         const res = await fetch(base + '/chat/completions', {
@@ -80,6 +92,12 @@ async function callOpenAI(cfg, system, user) {
           why = `${model}: HTTP ${res.status} ${body.error?.code || ''} ${body.error?.message || ''}`.trim();
           console.log('Lỗi AI', why);
           if (res.status === 401 || res.status === 402) return { why };   // sai khoá / hết tiền: thử model khác cũng vô ích
+          if (res.status === 403 && !extended) {                         // gói không có model này: thêm các model gói cho phép
+            extended = true;
+            const more = await allowedModels(base);
+            const add = more.filter(m => !models.includes(m)).slice(0, 3);
+            if (add.length) { console.log('Gói cho phép:', more.join(', '), '→ thử thêm', add.join(', ')); models.push(...add); }
+          }
           if (res.status === 400 && jsonMode) continue;                  // thử lại không có response_format
           break;                                                         // sang model kế tiếp
         }

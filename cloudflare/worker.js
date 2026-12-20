@@ -2,7 +2,7 @@
 // App (trình duyệt) không gọi thẳng được API AI vì API chặn CORS, nên gọi qua đây.
 // Secrets trên Cloudflare (workflow worker.yml tự đặt): AI_API_KEY, APP_PASS.
 const BASE = 'https://aikeygiare.id.vn/v1';
-const MODELS = ['gemini-4-hydrogen', 'gemini-4-carbon', 'gemini-4-neon'];
+const MODELS = ['claude-sonnet-5-5', 'claude-haiku-4-5', 'claude-opus-5-5'];   // đổi gói thì tự dùng model gói cho phép
 
 const PROMPT =
   'Bạn tóm tắt bài báo cho người đọc bận rộn. Viết 5–8 gạch đầu dòng tiếng Việt có dấu, mỗi dòng bắt đầu bằng "- ", ' +
@@ -26,10 +26,13 @@ export default {
     const { title = '', text = '' } = await req.json().catch(() => ({}));
     if (String(text).length < 200) return json({ error: 'Bài quá ngắn để tóm tắt' }, 400);
     const key = String(env.AI_API_KEY || '').replace(/\s+/g, '');
-    let last = '';
-    for (const model of MODELS) {
+    const base = env.AI_BASE_URL || BASE;
+    const models = [...MODELS];
+    let last = '', extended = false;
+    for (let i = 0; i < models.length && i < 6; i++) {
+      const model = models[i];
       try {
-        const r = await fetch((env.AI_BASE_URL || BASE) + '/chat/completions', {
+        const r = await fetch(base + '/chat/completions', {
           method: 'POST',
           headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -38,7 +41,19 @@ export default {
           }),
         });
         const body = await r.json().catch(() => ({}));
-        if (!r.ok) { last = `${model}: ${r.status} ${body.error?.code || ''}`; if (r.status === 401) break; continue; }
+        if (!r.ok) {
+          last = `${model}: ${r.status} ${body.error?.code || ''}`;
+          if (r.status === 401) break;
+          if (r.status === 403 && !extended) {
+            extended = true;
+            try {
+              const ids = ((await (await fetch(base + '/models', { headers: { Authorization: 'Bearer ' + key } })).json()).data || []).map(x => x.id);
+              const rank = m => /haiku|flash|mini|sonnet/i.test(m) ? 0 : 1;
+              models.push(...ids.filter(m => !models.includes(m)).sort((a, b) => rank(a) - rank(b)).slice(0, 3));
+            } catch {}
+          }
+          continue;
+        }
         const out = body.choices?.[0]?.message?.content || '';
         const bullets = out.split('\n').map(l => l.replace(/^\s*(?:[-*•–]|\d+[.)])\s*/, '').replace(/\*\*/g, '').trim()).filter(l => l.length > 3);
         if (bullets.length) return json({ bullets, model: body.model || model });
