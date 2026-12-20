@@ -27,6 +27,9 @@ const UA = 'DocBao/1.0 (trinh doc bao ca nhan)';
 
 // Gọi AI (chuẩn OpenAI), thử lần lượt các model; gói không có model nào thì dùng model gói cho phép
 async function chat(base, key, messages, max_tokens) {
+  // Dọn ký tự hỏng (nửa emoji do cắt chuỗi, ký tự điều khiển) để nhà cung cấp đọc được JSON
+  const clean = t => String(t).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ' ');
+  messages = messages.map(m => ({ role: m.role, content: clean(m.content) }));
   const models = [...MODELS];
   const errs = []; let extended = false;
   for (let i = 0; i < models.length && i < 6; i++) {
