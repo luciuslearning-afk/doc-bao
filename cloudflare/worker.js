@@ -10,6 +10,12 @@ const PROMPT =
   'dòng cuối nêu ý nghĩa hoặc tác động. Chỉ dùng thông tin trong bài, không thêm nhận xét. Bài tiếng Anh cũng tóm tắt bằng tiếng Việt. ' +
   'Chỉ trả về các gạch đầu dòng, không có tiêu đề hay lời dẫn.';
 
+const ASK =
+  'Bạn là trợ lý giúp người đọc hiểu sâu bài báo họ đang đọc. Trả lời bằng tiếng Việt có dấu, rõ ràng, súc tích (thường dưới 150 chữ; ' +
+  'dùng gạch đầu dòng "- " khi liệt kê). Dựa trước hết vào nội dung bài. Được bổ sung bối cảnh, giải thích thuật ngữ hoặc kiến thức nền phổ biến, ' +
+  'nhưng phần nào không có trong bài thì mở đầu bằng "Ngoài bài:". Không bịa số liệu, tên người hay sự kiện; không chắc thì nói không chắc. ' +
+  'Bài tiếng Anh vẫn trả lời bằng tiếng Việt.';
+
 export default {
   async fetch(req, env) {
     const cors = {
@@ -23,8 +29,16 @@ export default {
     if (req.method !== 'POST') return json({ error: 'Chỉ nhận POST' }, 405);
     if (!env.APP_PASS || req.headers.get('X-App-Pass') !== env.APP_PASS) return json({ error: 'Sai mật khẩu' }, 401);
 
-    const { title = '', text = '' } = await req.json().catch(() => ({}));
+    const { title = '', text = '', question = '', history = [] } = await req.json().catch(() => ({}));
     if (String(text).length < 200) return json({ error: 'Bài quá ngắn để tóm tắt' }, 400);
+    const ask = String(question).trim().slice(0, 600);
+    const article = `Tiêu đề: ${String(title).slice(0, 300)}\n\n${String(text).slice(0, 16000)}`;
+    const messages = ask
+      ? [{ role: 'system', content: ASK }, { role: 'user', content: 'Bài báo đang đọc:\n\n' + article }, { role: 'assistant', content: 'Tôi đã đọc bài. Bạn muốn hỏi gì?' },
+         ...(Array.isArray(history) ? history.slice(-8) : []).filter(m => m && (m.role === 'user' || m.role === 'assistant') && m.content)
+           .map(m => ({ role: m.role, content: String(m.content).slice(0, 3000) })),
+         { role: 'user', content: ask }]
+      : [{ role: 'system', content: PROMPT }, { role: 'user', content: article }];
     const key = String(env.AI_API_KEY || '').replace(/\s+/g, '');
     const base = env.AI_BASE_URL || BASE;
     const models = [...MODELS];
@@ -37,7 +51,7 @@ export default {
           headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
           body: JSON.stringify({
             model, max_tokens: 12000, temperature: 0.2,
-            messages: [{ role: 'system', content: PROMPT }, { role: 'user', content: `Tiêu đề: ${String(title).slice(0, 300)}\n\n${String(text).slice(0, 16000)}` }],
+            messages,
           }),
         });
         const body = await r.json().catch(() => ({}));
@@ -55,6 +69,7 @@ export default {
           continue;
         }
         const out = body.choices?.[0]?.message?.content || '';
+        if (ask) { if (out.trim()) return json({ answer: out.trim(), model: body.model || model }); last = `${model}: trả về rỗng`; continue; }
         const bullets = out.split('\n').map(l => l.replace(/^\s*(?:[-*•–]|\d+[.)])\s*/, '').replace(/\*\*/g, '').trim()).filter(l => l.length > 3);
         if (bullets.length) return json({ bullets, model: body.model || model });
         last = `${model}: trả về rỗng`;

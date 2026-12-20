@@ -152,6 +152,20 @@ article h1{font:700 calc(var(--rs) + 7px)/1.25 var(--sys);letter-spacing:-.3px;m
 .sh-body input{width:100%;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:max(16px,calc(16px*var(--z)));margin:8px 0}
 .sh-note{font-size:calc(13px*var(--z));color:var(--mute);margin:8px 0 0}
 #aiTop .bul{font-size:calc(15px*var(--z))}
+.rbar{gap:4px}
+.aibtn+.aibtn{margin-left:2px}
+@media(max-width:400px){.aibtn{padding:0 10px 0 8px;gap:4px}.rbar .icon{width:36px}.rbar .back{padding-right:4px}}
+.askbar{display:flex;gap:8px;padding:8px 14px 10px;border-top:1px solid var(--line);background:var(--bg)}
+.askbar input{flex:1;min-width:0;height:42px;border-radius:21px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-size:max(16px,calc(16px*var(--z)));color:var(--ink)}
+.askbar button{flex:none;width:42px;height:42px;border-radius:50%;border:0;background:var(--red);color:#fff;display:grid;place-items:center}
+.askbar button svg{width:20px;height:20px}
+.askbar button:disabled{opacity:.4}
+.qa-u{margin:10px 0 10px auto;max-width:85%;width:fit-content;background:var(--red);color:#fff;border-radius:16px 16px 4px 16px;padding:8px 12px;font-size:calc(15px*var(--z))}
+.qa-a{margin:6px 0 14px;font-size:calc(15.5px*var(--z));line-height:1.45}
+.qa-a p{margin:0 0 8px}
+.qa-a .bul li{margin-bottom:5px}
+.qa-sug{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:10px 0 4px}
+.qa-sug button{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:8px 12px;font-size:calc(14px*var(--z));text-align:start;color:var(--ink)}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){#reader{transition:none}.icon.spin svg{animation:none}}
 .top .icon{width:38px;height:38px}
@@ -203,6 +217,7 @@ article h1{font:700 calc(var(--rs) + 7px)/1.25 var(--sys);letter-spacing:-.3px;m
   <div class="rbar">
     <button class="back" id="rBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>Tin</button>
     <button class="aibtn" id="rAI" aria-label="Tóm tắt ý chính"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.8 5.4L19 9l-5.2 1.6L12 16l-1.8-5.4L5 9l5.2-1.6zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z"/></svg>Tóm tắt</button>
+    <button class="aibtn" id="rAsk" aria-label="Hỏi AI về bài này"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>Hỏi AI</button>
     <button class="icon txt" id="rSmall" aria-label="Chữ nhỏ hơn">A−</button>
     <button class="icon txt" id="rBig" aria-label="Chữ lớn hơn">A+</button>
     <button class="icon save" id="rSave" aria-label="Lưu bài"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg></button>
@@ -210,8 +225,9 @@ article h1{font:700 calc(var(--rs) + 7px)/1.25 var(--sys);letter-spacing:-.3px;m
   </div>
   <div class="rscroll" id="rScroll"><article id="rBody"></article></div>
   <div class="sheet" id="aiSheet" aria-hidden="true">
-    <div class="sh-head"><b>Ý chính của bài</b><button class="icon" id="aiClose" aria-label="Đóng">✕</button></div>
+    <div class="sh-head"><b id="shTitle">Ý chính của bài</b><button class="icon" id="aiClose" aria-label="Đóng">✕</button></div>
     <div class="sh-body" id="aiOut"></div>
+    <form class="askbar" id="askBar" autocomplete="off"><input id="askIn" type="text" placeholder="Hỏi thêm về bài này…" enterkeyhint="send" maxlength="600"><button id="askGo" aria-label="Gửi câu hỏi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></form>
   </div>
 </div>
 
@@ -531,7 +547,13 @@ $('#rScroll').addEventListener('scroll', e => {
 const bulHtml = b => `<ul class="bul">${b.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
 function showTop(b) { const t = $('#aiTop'); if (t) t.innerHTML = `<div class="aibox"><b>Ý chính · AI tóm tắt</b>${bulHtml(b)}</div>`; }
 // Nút "Tóm tắt" trên thanh trên luôn hiện khi mở bài; bấm thì đọc nội dung ngay trên màn hình
-function syncFab() { $('#rAI').setAttribute('aria-pressed', $('#aiSheet').classList.contains('on')); }
+let sheetMode = 'sum';
+function syncFab() {
+  const on = $('#aiSheet').classList.contains('on');
+  $('#rAI').setAttribute('aria-pressed', on && sheetMode === 'sum');
+  $('#rAsk').setAttribute('aria-pressed', on && sheetMode === 'ask');
+}
+function setMode(m) { sheetMode = m; $('#shTitle').textContent = m === 'ask' ? 'Hỏi AI về bài này' : 'Ý chính của bài'; syncFab(); }
 function currentArt() {
   if (R.art && R.art.id === R.id) return R.art;
   const b = $('#rBody .body'); if (!R.id || !b) return null;
@@ -542,24 +564,24 @@ function openSheet() { $('#aiSheet').classList.add('on'); $('#aiSheet').setAttri
 function closeSheet() { document.activeElement?.blur?.(); $('#aiSheet').classList.remove('on'); $('#aiSheet').setAttribute('aria-hidden', 'true'); syncFab(); }
 function askPass(msg) {
   $('#aiOut').innerHTML = `<p>${esc(msg || 'Nhập mật khẩu trạm tóm tắt (APP_PASS bạn đặt trên GitHub). Chỉ cần nhập 1 lần, lưu trên máy này.')}</p>
-    <input id="aiPassIn" type="password" autocomplete="current-password" placeholder="Mật khẩu"><button class="btn" id="aiPassOk" style="width:100%">Lưu và tóm tắt</button>`;
+    <input id="aiPassIn" type="password" autocomplete="current-password" placeholder="Mật khẩu"><button class="btn" id="aiPassOk" style="width:100%">Lưu mật khẩu</button>`;
   setTimeout(() => $('#aiPassIn')?.focus(), 250);
 }
 async function summarize() {
   const art = currentArt();
-  openSheet();
+  openSheet(); setMode('sum');
   if (!art) { $('#aiOut').innerHTML = `<p>${$('#rBody .loading') ? 'Bài đang tải, đợi chút rồi bấm lại nhé.' : 'Bài này chưa có nội dung đọc trong app nên chưa tóm tắt được. Mở bài gốc để xem.'}</p>`; return; }
   const out = $('#aiOut'), done = store.get('ai:' + art.id, null);
   if (done) { out.innerHTML = bulHtml(done); return; }
   const url = data.cfg?.worker;
   if (!url) { out.innerHTML = '<p>Chưa cài trạm tóm tắt (Cloudflare Worker). Xem hướng dẫn trong README của repo.</p>'; return; }
   const pass = store.get('aiPass', '');
-  if (!pass) return askPass();
+  if (!pass) { R.afterPass = summarize; return askPass(); }
   out.innerHTML = '<p class="loading">AI đang đọc bài…</p>';
   try {
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Pass': pass }, body: JSON.stringify({ title: art.title, text: art.text.slice(0, 16000) }) });
     const j = await r.json().catch(() => ({}));
-    if (r.status === 401) { store.set('aiPass', ''); return askPass('Mật khẩu chưa đúng, nhập lại:'); }
+    if (r.status === 401) { store.set('aiPass', ''); R.afterPass = summarize; return askPass('Mật khẩu chưa đúng, nhập lại:'); }
     if (!r.ok || !j.bullets?.length) throw new Error(j.error || 'HTTP ' + r.status);
     store.set('ai:' + art.id, j.bullets);
     const ids = store.get('aiIds', []).filter(x => x !== art.id); ids.push(art.id);           // giữ 300 bản gần nhất
@@ -570,12 +592,86 @@ async function summarize() {
     if (R.art?.id === art.id) out.innerHTML = `<p>Không tóm tắt được: ${esc(e.message)}</p><button class="btn" id="aiRetry" style="width:100%">Thử lại</button>`;
   }
 }
-$('#rAI').addEventListener('click', () => $('#aiSheet').classList.contains('on') ? closeSheet() : summarize());
+$('#rAI').addEventListener('click', () => $('#aiSheet').classList.contains('on') && sheetMode === 'sum' ? closeSheet() : summarize());
+$('#rAsk').addEventListener('click', () => $('#aiSheet').classList.contains('on') && sheetMode === 'ask' ? closeSheet() : openAsk());
+
+/* ---------- Hỏi AI về bài đang đọc ---------- */
+const SUGGEST = ['Bối cảnh của chuyện này là gì?', 'Việc này ảnh hưởng gì tới Việt Nam hoặc người dùng bình thường?', 'Giải thích giúp các thuật ngữ khó trong bài', 'Các bên liên quan là ai, họ muốn gì?', 'Điều gì có thể xảy ra tiếp theo?'];
+function md(t) {                                            // markdown tối giản: đậm, gạch đầu dòng, đoạn
+  let html = '', list = false;
+  for (const l of esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').split('\n')) {
+    const m = l.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)/);
+    if (m) { if (!list) { html += '<ul class="bul">'; list = true; } html += `<li>${m[1]}</li>`; continue; }
+    if (list) { html += '</ul>'; list = false; }
+    if (l.trim()) html += `<p>${l.replace(/^#+\s*/, '')}</p>`;
+  }
+  return html + (list ? '</ul>' : '');
+}
+const qaGet = id => store.get('qa:' + id, []);
+function qaSet(id, h) {
+  store.set('qa:' + id, h.slice(-20));
+  const ids = store.get('qaIds', []).filter(x => x !== id); ids.push(id);            // giữ hỏi đáp của 100 bài gần nhất
+  ids.splice(0, Math.max(0, ids.length - 100)).forEach(x => { try { localStorage.removeItem('qa:' + x); } catch {} });
+  store.set('qaIds', ids);
+}
+function renderQA(h, wait, err) {
+  const out = $('#aiOut');
+  out.innerHTML = (h.length ? h.map(m => m.role === 'user' ? `<div class="qa-u">${esc(m.content)}</div>` : `<div class="qa-a">${md(m.content)}</div>`).join('')
+      : `<p class="sh-note" style="margin-top:4px">Hỏi bất cứ điều gì về bài đang đọc: bối cảnh, thuật ngữ, con số, tác động… AI trả lời dựa trên bài, phần kiến thức ngoài bài sẽ ghi rõ.</p>
+         <div class="qa-sug">${SUGGEST.map(q => `<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>`)
+    + (wait ? '<div class="qa-a loading">AI đang trả lời…</div>' : '')
+    + (err ? `<div class="qa-a"><p>Không trả lời được: ${esc(err.msg)}</p><button class="btn" type="button" data-q="${esc(err.q)}" style="width:100%">Thử lại</button></div>` : '');
+  out.scrollTop = out.scrollHeight;
+}
+function openAsk() {
+  const art = currentArt();
+  openSheet(); setMode('ask');
+  if (!art) { $('#aiOut').innerHTML = `<p>${$('#rBody .loading') ? 'Bài đang tải, đợi chút rồi hỏi nhé.' : 'Bài này chưa có nội dung đọc trong app nên AI chưa trả lời được.'}</p>`; return; }
+  renderQA(qaGet(art.id));
+}
+async function askAI(q) {
+  q = q.trim(); if (!q) return;
+  const art = currentArt();
+  openSheet(); setMode('ask');
+  if (!art) return openAsk();
+  const url = data.cfg?.worker;
+  if (!url) { $('#aiOut').innerHTML = '<p>Chưa cài trạm AI (Cloudflare Worker). Xem hướng dẫn trong README của repo.</p>'; return; }
+  const pass = store.get('aiPass', '');
+  if (!pass) { R.afterPass = () => askAI(q); return askPass(); }
+  const h = qaGet(art.id), history = h.slice(-8);
+  h.push({ role: 'user', content: q });
+  renderQA(h, true); $('#askGo').disabled = true;
+  try {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Pass': pass },
+      body: JSON.stringify({ title: art.title, text: art.text.slice(0, 16000), question: q, history }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) { store.set('aiPass', ''); R.afterPass = () => askAI(q); return askPass('Mật khẩu chưa đúng, nhập lại:'); }
+    if (!r.ok || !j.answer) throw new Error(j.error || 'HTTP ' + r.status);
+    h.push({ role: 'assistant', content: j.answer }); qaSet(art.id, h);
+    if (R.art?.id === art.id && sheetMode === 'ask') renderQA(h);
+  } catch (e) {
+    h.pop();
+    if (R.art?.id === art.id && sheetMode === 'ask') renderQA(h, false, { msg: e.message, q });
+  } finally { $('#askGo').disabled = false; }
+}
+$('#askBar').addEventListener('submit', e => { e.preventDefault(); const v = $('#askIn').value; if (!v.trim() || $('#askGo').disabled) return; $('#askIn').value = ''; $('#askIn').blur(); askAI(v); });
+// Bàn phím iPhone: nâng bảng lên trên bàn phím, đóng bàn phím thì trả về chỗ cũ
+if (window.visualViewport) {
+  const vv = visualViewport;
+  const fit = () => {
+    const sh = $('#aiSheet'), kb = Math.max(0, innerHeight - vv.height - vv.offsetTop);
+    sh.style.bottom = kb > 40 ? kb + 'px' : '';
+    sh.style.maxHeight = kb > 40 ? Math.round(vv.height * 0.85) + 'px' : '';
+  };
+  vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit);
+}
+$('#askIn').addEventListener('focusout', () => setTimeout(() => { if (R.el.classList.contains('open')) { scrollTo(0, R.y || 0); R.el.scrollTop = 0; } }, 60));
 $('#aiOut').addEventListener('focusout', e => { if (e.target.id === 'aiPassIn') setTimeout(() => { if (R.el.classList.contains('open')) { scrollTo(0, R.y || 0); R.el.scrollTop = 0; } }, 60); });
 $('#aiClose').addEventListener('click', closeSheet);
 $('#aiOut').addEventListener('click', e => {
   if (e.target.id === 'aiRetry') summarize();
-  if (e.target.id === 'aiPassOk') { const v = $('#aiPassIn').value.trim(); if (v) { $('#aiPassIn').blur(); store.set('aiPass', v); summarize(); } }
+  const q = e.target.closest('[data-q]')?.dataset.q; if (q) askAI(q);
+  if (e.target.id === 'aiPassOk') { const v = $('#aiPassIn').value.trim(); if (v) { $('#aiPassIn').blur(); store.set('aiPass', v); const f = R.afterPass || summarize; R.afterPass = null; f(); } }
 });
 $('#aiOut').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'aiPassIn') $('#aiPassOk').click(); });
 

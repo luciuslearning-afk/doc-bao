@@ -65,3 +65,5 @@ jobs:
           T=$(printf 'Ngân hàng Nhà nước vừa công bố giữ nguyên lãi suất điều hành trong quý tới nhằm hỗ trợ tăng trưởng kinh tế. %.0s' {1..8})
           jq -n --arg t "$T" '{title:"Thử",text:$t}' > /tmp/b.json
           curl -s -X POST -H 'Content-Type: application/json' -H "X-App-Pass: $P" --data @/tmp/b.json $U | jq -c '{so_y: (.bullets|length), model, error}'
+          jq -n --arg t "$T" '{title:"Thử",text:$t,question:"Lãi suất điều hành có thay đổi không?"}' > /tmp/q.json
+          curl -s -X POST -H 'Content-Type: application/json' -H "X-App-Pass: $P" --data @/tmp/q.json $U | jq -c '{tra_loi: (.answer // "" | .[0:120]), model, error}'
