@@ -176,6 +176,8 @@ async function main() {
   };
   await writeFile(CACHE, JSON.stringify(digest));
   await writeFile(OUT, JSON.stringify(digest));
+  console.log('Tổng quan:', digest.overview);
+  for (const st of digest.stories) console.log(`  • [${st.cat}] ${st.title} (${[...new Set(st.refs.map(r => r.source))].join(', ')}: ${st.refs.length} bài)\n    ${st.summary}`);
   console.log(`Tóm tắt ${digest.stories.length} tin chính bằng ${r.model}, ${items.length} bài đầu vào, token vào/ra: ${r.inTok}/${r.outTok}`);
 }
 
