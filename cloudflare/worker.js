@@ -1,6 +1,6 @@
 // Trạm trung gian cho nút "Tóm tắt ý chính" trong app.
 // App (trình duyệt) không gọi thẳng được API AI vì API chặn CORS, nên gọi qua đây.
-// Secrets trên Cloudflare (workflow worker.yml tự đặt): AI_API_KEY, APP_PASS.
+// Secrets trên Cloudflare (workflow worker.yml tự đặt): AI_API_KEY, APP_PASS, TAVILY_API_KEY (tuỳ chọn, để AI tìm web).
 const BASE = 'https://aikeygiare.id.vn/v1';
 const MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-4-5'];   // đổi gói thì tự dùng model gói cho phép
 
@@ -15,6 +15,82 @@ const ASK =
   'dùng gạch đầu dòng "- " khi liệt kê). Dựa trước hết vào nội dung bài. Được bổ sung bối cảnh, giải thích thuật ngữ hoặc kiến thức nền phổ biến, ' +
   'nhưng phần nào không có trong bài thì mở đầu bằng "Ngoài bài:". Không bịa số liệu, tên người hay sự kiện; không chắc thì nói không chắc. ' +
   'Bài tiếng Anh vẫn trả lời bằng tiếng Việt.';
+
+const PLAN =
+  'Bạn quyết định có cần tra cứu thêm trên mạng để trả lời câu hỏi của người đọc về một bài báo hay không. ' +
+  'Cần tra cứu khi câu hỏi hỏi số liệu, sự kiện, mốc thời gian, người, tổ chức hoặc so sánh mà bài không có đủ. ' +
+  'Không cần khi câu hỏi chỉ hỏi về nội dung có sẵn trong bài hoặc nhờ giải thích chung. ' +
+  'Chỉ trả về JSON: {"queries": [chuỗi]} gồm 0–2 truy vấn tìm kiếm ngắn, cụ thể (có năm, tên riêng; viết bằng ngôn ngữ dễ ra kết quả nhất, ' +
+  'thường là tiếng Anh cho số liệu quốc tế, tiếng Việt cho chuyện trong nước). Không viết gì khác.';
+const UA = 'DocBao/1.0 (trinh doc bao ca nhan)';
+
+// Gọi AI (chuẩn OpenAI), thử lần lượt các model; gói không có model nào thì dùng model gói cho phép
+async function chat(base, key, messages, max_tokens) {
+  const models = [...MODELS];
+  let last = '', extended = false;
+  for (let i = 0; i < models.length && i < 6; i++) {
+    const model = models[i];
+    try {
+      const r = await fetch(base + '/chat/completions', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model, max_tokens, messages }),
+      });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        last = `${model}: ${r.status} ${body.error?.code || ''}`;
+        if (r.status === 401) break;
+        if (r.status === 403 && !extended) {
+          extended = true;
+          try {
+            const ids = ((await (await fetch(base + '/models', { headers: { Authorization: 'Bearer ' + key } })).json()).data || []).map(x => x.id);
+            const rank = m => /haiku|flash|mini|sonnet/i.test(m) ? 0 : 1;
+            models.push(...ids.filter(m => !models.includes(m)).sort((a, b) => rank(a) - rank(b)).slice(0, 3));
+          } catch {}
+        }
+        continue;
+      }
+      const text = (body.choices?.[0]?.message?.content || '').trim();
+      if (text) return { text, model: body.model || model };
+      last = `${model}: trả về rỗng`;
+    } catch (e) { last = `${model}: ${e.message}`; }
+  }
+  throw new Error(last);
+}
+
+// Tìm web: Tavily nếu có khoá, không thì Wikipedia (API chính thức, không cần khoá)
+async function search(env, queries) {
+  const out = [], seen = new Set();
+  const add = r => { if (r.url && !seen.has(r.url) && out.length < 8) { seen.add(r.url); out.push(r); } };
+  if (env.TAVILY_API_KEY) {
+    await Promise.all(queries.map(async q => {
+      try {
+        const r = await fetch('https://api.tavily.com/search', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + String(env.TAVILY_API_KEY).trim(), 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: q, max_results: 5, search_depth: 'basic', include_answer: false }),
+        });
+        const j = await r.json();
+        (j.results || []).forEach(x => add({ title: x.title || x.url, url: x.url, text: String(x.content || '').slice(0, 1500) }));
+      } catch {}
+    }));
+    return { via: 'tavily', results: out };
+  }
+  for (const q of queries) {
+    for (const lang of /[à-ỹđ]/i.test(q) ? ['vi', 'en'] : ['en', 'vi']) {
+      try {
+        const api = `https://${lang}.wikipedia.org/w/api.php`;
+        const s = await (await fetch(`${api}?action=query&list=search&format=json&srlimit=3&srsearch=${encodeURIComponent(q)}`, { headers: { 'User-Agent': UA } })).json();
+        const titles = (s.query?.search || []).map(x => x.title);
+        if (!titles.length) continue;
+        const e = await (await fetch(`${api}?action=query&prop=extracts&exintro=1&explaintext=1&format=json&titles=${encodeURIComponent(titles.join('|'))}`, { headers: { 'User-Agent': UA } })).json();
+        Object.values(e.query?.pages || {}).forEach(pg => add({ title: pg.title + ' (Wikipedia)', url: `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(pg.title.replace(/ /g, '_'))}`, text: String(pg.extract || '').slice(0, 1500) }));
+        break;
+      } catch {}
+    }
+  }
+  return { via: 'wikipedia', results: out };
+}
 
 export default {
   async fetch(req, env) {
@@ -33,48 +109,37 @@ export default {
     if (String(text).length < 200) return json({ error: 'Bài quá ngắn để tóm tắt' }, 400);
     const ask = String(question).trim().slice(0, 600);
     const article = `Tiêu đề: ${String(title).slice(0, 300)}\n\n${String(text).slice(0, 16000)}`;
-    const messages = ask
-      ? [{ role: 'system', content: ASK }, { role: 'user', content: 'Bài báo đang đọc:\n\n' + article }, { role: 'assistant', content: 'Tôi đã đọc bài. Bạn muốn hỏi gì?' },
-         ...(Array.isArray(history) ? history.slice(-8) : []).filter(m => m && (m.role === 'user' || m.role === 'assistant') && m.content)
-           .map(m => ({ role: m.role, content: String(m.content).slice(0, 3000) })),
-         { role: 'user', content: ask }]
-      : [{ role: 'system', content: PROMPT }, { role: 'user', content: article }];
+    const hist = (Array.isArray(history) ? history.slice(-8) : []).filter(m => m && (m.role === 'user' || m.role === 'assistant') && m.content)
+      .map(m => ({ role: m.role, content: String(m.content).slice(0, 3000) }));
     const key = String(env.AI_API_KEY || '').replace(/\s+/g, '');
     const base = env.AI_BASE_URL || BASE;
-    const models = [...MODELS];
-    let last = '', extended = false;
-    for (let i = 0; i < models.length && i < 6; i++) {
-      const model = models[i];
+    let sources = [], via = null, messages;
+    if (ask) {
+      // Bước 1: AI tự quyết có cần tìm web không và tìm gì
+      let queries = [];
       try {
-        const r = await fetch(base + '/chat/completions', {
-          method: 'POST',
-          headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            model, max_tokens: 12000, temperature: 0.2,
-            messages,
-          }),
-        });
-        const body = await r.json().catch(() => ({}));
-        if (!r.ok) {
-          last = `${model}: ${r.status} ${body.error?.code || ''}`;
-          if (r.status === 401) break;
-          if (r.status === 403 && !extended) {
-            extended = true;
-            try {
-              const ids = ((await (await fetch(base + '/models', { headers: { Authorization: 'Bearer ' + key } })).json()).data || []).map(x => x.id);
-              const rank = m => /haiku|flash|mini|sonnet/i.test(m) ? 0 : 1;
-              models.push(...ids.filter(m => !models.includes(m)).sort((a, b) => rank(a) - rank(b)).slice(0, 3));
-            } catch {}
-          }
-          continue;
-        }
-        const out = body.choices?.[0]?.message?.content || '';
-        if (ask) { if (out.trim()) return json({ answer: out.trim(), model: body.model || model }); last = `${model}: trả về rỗng`; continue; }
-        const bullets = out.split('\n').map(l => l.replace(/^\s*(?:[-*•–]|\d+[.)])\s*/, '').replace(/\*\*/g, '').trim()).filter(l => l.length > 3);
-        if (bullets.length) return json({ bullets, model: body.model || model });
-        last = `${model}: trả về rỗng`;
-      } catch (e) { last = `${model}: ${e.message}`; }
-    }
-    return json({ error: 'AI lỗi: ' + last }, 502);
+        const plan = await chat(base, key, [{ role: 'system', content: PLAN },
+          { role: 'user', content: `Bài báo: ${String(title).slice(0, 300)}\n${String(text).slice(0, 2500)}\n\nCác câu hỏi trước: ${hist.filter(m => m.role === 'user').map(m => m.content).join(' | ') || '(không có)'}\n\nCâu hỏi: ${ask}` }], 2000);
+        queries = (JSON.parse(plan.text.slice(plan.text.indexOf('{'), plan.text.lastIndexOf('}') + 1)).queries || []).map(String).filter(Boolean).slice(0, 2);
+      } catch {}
+      // Bước 2: tìm
+      let found = '';
+      if (queries.length) {
+        const r = await search(env, queries);
+        via = r.via; sources = r.results.map(({ title, url }) => ({ title, url }));
+        if (r.results.length) found = '\n\nKẾT QUẢ TÌM TRÊN MẠNG (' + (via === 'tavily' ? 'web' : 'Wikipedia') + ', truy vấn: ' + queries.join(' ; ') + '):\n' +
+          r.results.map((x, i) => `[${i + 1}] ${x.title} — ${x.url}\n${x.text}`).join('\n\n');
+      }
+      messages = [{ role: 'system', content: ASK + (found ? ' Có kèm kết quả tìm trên mạng: dùng chúng khi bài không đủ, ghi nguồn bằng số trong ngoặc vuông như [1], [2] ngay sau thông tin lấy từ đó; nếu các nguồn mâu thuẫn hoặc chưa phải số chính thức thì nói rõ. Không dẫn nguồn không có trong danh sách.' : '') },
+        { role: 'user', content: 'Bài báo đang đọc:\n\n' + article + found }, { role: 'assistant', content: 'Tôi đã đọc bài' + (found ? ' và các kết quả tìm kiếm' : '') + '. Bạn muốn hỏi gì?' },
+        ...hist, { role: 'user', content: ask }];
+    } else messages = [{ role: 'system', content: PROMPT }, { role: 'user', content: article }];
+    try {
+      const r = await chat(base, key, messages, 12000);
+      if (ask) return json({ answer: r.text, model: r.model, sources, via });
+      const bullets = r.text.split('\n').map(l => l.replace(/^\s*(?:[-*•–]|\d+[.)])\s*/, '').replace(/\*\*/g, '').trim()).filter(l => l.length > 3);
+      if (bullets.length) return json({ bullets, model: r.model });
+      return json({ error: 'AI trả về rỗng' }, 502);
+    } catch (e) { return json({ error: 'AI lỗi: ' + e.message }, 502); }
   },
 };

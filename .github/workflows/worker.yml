@@ -9,6 +9,8 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      HAS_TAVILY: ${{ secrets.TAVILY_API_KEY != '' }}
     steps:
       - id: check
         env:
@@ -54,6 +56,23 @@ jobs:
         env:
           AI_API_KEY: ${{ secrets.AI_API_KEY }}
           APP_PASS: ${{ secrets.APP_PASS }}
+      - if: steps.check.outputs.ok == '1' && env.HAS_TAVILY == 'true'
+        name: Gắn khoá tìm web Tavily (nếu có)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: cloudflare
+          wranglerVersion: "4.176.0"
+          command: deploy
+          secrets: |
+            AI_API_KEY
+            APP_PASS
+            TAVILY_API_KEY
+        env:
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          APP_PASS: ${{ secrets.APP_PASS }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
       - if: steps.check.outputs.ok == '1'
         name: Chạy thử trạm
         env:
@@ -66,4 +85,4 @@ jobs:
           jq -n --arg t "$T" '{title:"Thử",text:$t}' > /tmp/b.json
           curl -s -X POST -H 'Content-Type: application/json' -H "X-App-Pass: $P" --data @/tmp/b.json $U | jq -c '{so_y: (.bullets|length), model, error}'
           jq -n --arg t "$T" '{title:"Thử",text:$t,question:"Lãi suất điều hành có thay đổi không?"}' > /tmp/q.json
-          curl -s -X POST -H 'Content-Type: application/json' -H "X-App-Pass: $P" --data @/tmp/q.json $U | jq -c '{tra_loi: (.answer // "" | .[0:120]), model, error}'
+          curl -s -X POST -H 'Content-Type: application/json' -H "X-App-Pass: $P" --data @/tmp/q.json $U | jq -c '{tra_loi: (.answer // "" | .[0:120]), model, tim_qua: .via, so_nguon: (.sources // [] | length), error}'

@@ -33,6 +33,8 @@ Trình duyệt không gọi thẳng được API AI (khoá phải giấu, API ch
 5. Actions → **Triển khai trạm tóm tắt (Cloudflare Worker)** → Run workflow. Log in ra địa chỉ `https://doc-bao-ai.<tên>.workers.dev`.
 6. Ghi địa chỉ đó vào `ai.worker_url` trong `sources.json`. Lần đầu bấm nút trong app sẽ hỏi `APP_PASS`, nhập 1 lần là xong.
 
+**Hỏi AI tìm dữ liệu trên mạng (tuỳ chọn):** khi câu hỏi cần số liệu ngoài bài, trạm tự tìm rồi trả lời kèm nguồn. Mặc định tra Wikipedia. Muốn tìm cả web (tin, số liệu mới), lấy khoá miễn phí ở app.tavily.com (dạng `tvly-…`), thêm secret `TAVILY_API_KEY` trong GitHub rồi chạy lại workflow «Triển khai trạm tóm tắt».
+
 ## Tuỳ chỉnh (`sources.json`)
 
 - `sources`: thêm/bớt báo, mỗi chuyên mục là một link RSS.

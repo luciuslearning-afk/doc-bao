@@ -164,6 +164,11 @@ article h1{font:700 calc(var(--rs) + 7px)/1.25 var(--sys);letter-spacing:-.3px;m
 .qa-a{margin:6px 0 14px;font-size:calc(15.5px*var(--z));line-height:1.45}
 .qa-a p{margin:0 0 8px}
 .qa-a .bul li{margin-bottom:5px}
+.qa-src{margin:-6px 0 14px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;font-size:calc(13px*var(--z));color:var(--mute)}
+.qa-src b{font-weight:600}
+.qa-src a{display:block;color:var(--ink);text-decoration:none;padding:3px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qa-src a span{color:var(--mute)}
+.qa-a sup a{color:var(--red);text-decoration:none;font-weight:600}
 .qa-sug{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:10px 0 4px}
 .qa-sug button{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:8px 12px;font-size:calc(14px*var(--z));text-align:start;color:var(--ink)}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
@@ -616,12 +621,21 @@ function qaSet(id, h) {
 }
 function renderQA(h, wait, err) {
   const out = $('#aiOut');
-  out.innerHTML = (h.length ? h.map(m => m.role === 'user' ? `<div class="qa-u">${esc(m.content)}</div>` : `<div class="qa-a">${md(m.content)}</div>`).join('')
-      : `<p class="sh-note" style="margin-top:4px">Hỏi bất cứ điều gì về bài đang đọc: bối cảnh, thuật ngữ, con số, tác động… AI trả lời dựa trên bài, phần kiến thức ngoài bài sẽ ghi rõ.</p>
+  out.innerHTML = (h.length ? h.map(m => m.role === 'user' ? `<div class="qa-u">${esc(m.content)}</div>` : ansHtml(m)).join('')
+      : `<p class="sh-note" style="margin-top:4px">Hỏi bất cứ điều gì về bài đang đọc: bối cảnh, thuật ngữ, con số, tác động… AI trả lời dựa trên bài, cần số liệu mới thì tự tìm trên mạng và ghi nguồn.</p>
          <div class="qa-sug">${SUGGEST.map(q => `<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>`)
-    + (wait ? '<div class="qa-a loading">AI đang trả lời…</div>' : '')
+    + (wait ? '<div class="qa-a loading">AI đang tìm dữ liệu và trả lời…</div>' : '')
     + (err ? `<div class="qa-a"><p>Không trả lời được: ${esc(err.msg)}</p><button class="btn" type="button" data-q="${esc(err.q)}" style="width:100%">Thử lại</button></div>` : '');
   out.scrollTop = out.scrollHeight;
+}
+// Câu trả lời + danh sách nguồn AI đã tìm trên mạng; [1], [2] trong câu trả lời bấm được
+function ansHtml(m) {
+  const src = (m.sources || []).filter(x => /^https?:\/\//.test(x.url || ''));
+  let html = md(m.content);
+  if (src.length) html = html.replace(/\[(\d{1,2})\]/g, (all, n) => src[n - 1] ? `<sup><a href="${esc(src[n - 1].url)}" target="_blank" rel="noopener">[${n}]</a></sup>` : all);
+  const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+  return `<div class="qa-a">${html}</div>` + (src.length ? `<div class="qa-src"><b>${m.via === 'wikipedia' ? 'Nguồn tra cứu (Wikipedia)' : 'Nguồn tìm trên mạng'}</b>`
+    + src.map((x, i) => `<a href="${esc(x.url)}" target="_blank" rel="noopener">[${i + 1}] ${esc(x.title || host(x.url))} <span>· ${esc(host(x.url))}</span></a>`).join('') + '</div>' : '');
 }
 function openAsk() {
   const art = currentArt();
@@ -638,7 +652,7 @@ async function askAI(q) {
   if (!url) { $('#aiOut').innerHTML = '<p>Chưa cài trạm AI (Cloudflare Worker). Xem hướng dẫn trong README của repo.</p>'; return; }
   const pass = store.get('aiPass', '');
   if (!pass) { R.afterPass = () => askAI(q); return askPass(); }
-  const h = qaGet(art.id), history = h.slice(-8);
+  const h = qaGet(art.id), history = h.slice(-8).map(m => ({ role: m.role, content: m.content }));
   h.push({ role: 'user', content: q });
   renderQA(h, true); $('#askGo').disabled = true;
   try {
@@ -647,7 +661,7 @@ async function askAI(q) {
     const j = await r.json().catch(() => ({}));
     if (r.status === 401) { store.set('aiPass', ''); R.afterPass = () => askAI(q); return askPass('Mật khẩu chưa đúng, nhập lại:'); }
     if (!r.ok || !j.answer) throw new Error(j.error || 'HTTP ' + r.status);
-    h.push({ role: 'assistant', content: j.answer }); qaSet(art.id, h);
+    h.push({ role: 'assistant', content: j.answer, ...(j.sources?.length ? { sources: j.sources.slice(0, 8), via: j.via } : {}) }); qaSet(art.id, h);
     if (R.art?.id === art.id && sheetMode === 'ask') renderQA(h);
   } catch (e) {
     h.pop();
