@@ -416,8 +416,14 @@ function bindDeck() {
     const atEdge = (dx > 0 && deck.i === 0) || (dx < 0 && deck.i >= deck.list.length);
     f.style.transform = `translate3d(${atEdge ? dx / 4 : dx}px,0,0) rotate(${(atEdge ? dx / 4 : dx) / 22}deg)`;
   });
+  let tapAt = 0;
   const end = e => {
     if (e.pointerId !== id) return; id = null;
+    if (!lock && e.type === 'pointerup') {                    // chạm nhẹ = mở tin, không chờ sự kiện click
+      const c = e.target.closest('.front[data-story]');
+      if (c) { tapAt = Date.now(); openStory(+c.dataset.story); }
+      return;
+    }
     if (lock !== 'x') return;
     const f = el.querySelector('.front');
     if (dx < -70 && stepDeck(1)) return;
@@ -425,7 +431,9 @@ function bindDeck() {
     f.classList.add('settle'); f.style.transform = '';
   };
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
-  el.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+  el.addEventListener('click', e => {
+    if (moved || (Date.now() - tapAt < 800 && e.target.closest('[data-story]'))) { e.stopPropagation(); e.preventDefault(); moved = false; }
+  }, true);
   $('#dgPrev').addEventListener('click', () => stepDeck(-1));
   $('#dgNext').addEventListener('click', () => stepDeck(1));
 }
@@ -499,6 +507,12 @@ async function openArticle(id, storyIdx, push = true) {
   let a = null;
   if (meta.full) { try { const r = await fetch('a/' + id + '.json'); if (r.ok) a = await r.json(); } catch {} }
   if (R.id !== id) return;
+  if (!a && story && R.tried && !R.tried.has(id)) {                    // bài này không có bản đọc: thử bài khác cùng chuyện
+    R.tried.add(id);
+    const alt = story.refs.find(r => r.id !== id && !R.tried.has(r.id) && (byId(r.id)?.full ?? r.full));
+    if (alt) return openArticle(alt.id, R.story, false);
+  }
+  R.tried = null;
   const nextIdx = current.findIndex(i => i.id === id);
   const next = story ? null : current[nextIdx + 1];
   const foot = `<div class="rfoot">
@@ -515,6 +529,14 @@ async function openArticle(id, storyIdx, push = true) {
     const sum = meta.summary || '';
     body.innerHTML = head + `<p class="lead">${esc(sum)}</p><p class="rmeta">Bài này chưa có bản đọc trong app (bài video hoặc mới đăng). Mở bài gốc để xem đầy đủ.</p>` + foot;
   }
+}
+// Mở tin chính: ưu tiên bài đang có bản đọc trong app (dữ liệu tin hiện tại, không chỉ dữ liệu lúc AI tóm tắt)
+function openStory(k) {
+  const s = digest?.stories?.[k]; if (!s) return;
+  markStorySeen(s); R.tried = new Set();
+  const ok = r => byId(r.id)?.full ?? r.full;
+  const first = s.refs.find(ok) || s.refs[0];
+  return openArticle(first.id, k);
 }
 function closeReader() {
   R.art = null; closeSheet();
@@ -706,9 +728,10 @@ document.addEventListener('click', e => {
   const t = e.target.closest('button');
   if (!t) return;
   const d = t.dataset;
+  if (d.open || d.also || d.next) R.tried = null;
   if (d.open) return openArticle(d.open);
   if (t.id === 'dgAgain') { deck.i = 0; drawDeck(); return; }
-  if (d.story !== undefined) { const s = digest.stories[+d.story]; markStorySeen(s); const first = s.refs.find(r => r.full) || s.refs[0]; return openArticle(first.id, +d.story); }
+  if (d.story !== undefined) return openStory(+d.story);
   if (d.also) return openArticle(d.also, R.story, false);
   if (d.next) return openArticle(d.next, null, false);
   if (d.src) { state.src = d.src; state.shown = PAGE; store.set('src', state.src); renderAll(); scrollTo(0, 0); return; }
