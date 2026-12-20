@@ -28,7 +28,8 @@
       18,
       21
     ],
-    "so_tin_chinh": 10
+    "so_tin_chinh": 10,
+    "worker_url": "https://doc-bao-ai.lucius-learning.workers.dev"
   },
   "sources": [
     {

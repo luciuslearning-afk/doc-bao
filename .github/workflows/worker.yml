@@ -29,9 +29,6 @@ jobs:
             echo "$u -> $(echo "$r" | jq -c '{success, errors: [.errors[]?.message], status: (if (.result|type)=="object" then .result.status else null end), subdomain: (if (.result|type)=="object" then .result.subdomain else null end), n: (if (.result|type)=="array" then (.result|length) else null end)}' 2>/dev/null | sed "s/$A/<acc>/g")" | sed "s|accounts/$A|accounts/<acc>|"
           done
           H="Authorization: Bearer $(echo "$T" | tr -d '[:space:]')"
-          printf 'export default{fetch(){return new Response("ok")}}' > /tmp/t.js
-          echo "PUT thử -> $(curl -s -X PUT -H "$H" -F 'metadata={"main_module":"t.js","compatibility_date":"2025-01-01"};type=application/json' -F 't.js=@/tmp/t.js;type=application/javascript+module' "https://api.cloudflare.com/client/v4/accounts/$A/workers/scripts/doc-bao-test" | jq -c '{success, errors}')"
-          curl -s -X DELETE -H "$H" "https://api.cloudflare.com/client/v4/accounts/$A/workers/scripts/doc-bao-test" | jq -c '{xoa: .success}'
           echo "Quyền tài khoản -> $(curl -s -H "$H" https://api.cloudflare.com/client/v4/memberships | jq -c '[.result[]? | {status, roles}]')"
       - if: steps.check.outputs.ok == '1'
         name: Đưa trạm lên Cloudflare
@@ -57,3 +54,14 @@ jobs:
         env:
           AI_API_KEY: ${{ secrets.AI_API_KEY }}
           APP_PASS: ${{ secrets.APP_PASS }}
+      - if: steps.check.outputs.ok == '1'
+        name: Chạy thử trạm
+        env:
+          P: ${{ secrets.APP_PASS }}
+        run: |
+          U=https://doc-bao-ai.lucius-learning.workers.dev
+          sleep 5
+          echo "Sai mật khẩu -> HTTP $(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'X-App-Pass: sai' -d '{}' $U)"
+          T=$(printf 'Ngân hàng Nhà nước vừa công bố giữ nguyên lãi suất điều hành trong quý tới nhằm hỗ trợ tăng trưởng kinh tế. %.0s' {1..8})
+          jq -n --arg t "$T" '{title:"Thử",text:$t}' > /tmp/b.json
+          curl -s -X POST -H 'Content-Type: application/json' -H "X-App-Pass: $P" --data @/tmp/b.json $U | jq -c '{so_y: (.bullets|length), model, error}'
