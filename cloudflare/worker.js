@@ -102,7 +102,20 @@ async function search(env, queries, wiki = [], question = '') {
   return { via: 'wikipedia', results: out };
 }
 
+// Hẹn giờ: nhờ GitHub chạy "Lấy tin & cập nhật web" (cần secret GH_DISPATCH_TOKEN, quyền Actions: Read and write cho repo này)
+const REPO = 'luciuslearning-afk/doc-bao';
+async function dispatch(env) {
+  if (!env.GH_DISPATCH_TOKEN) return 'chưa có GH_DISPATCH_TOKEN';
+  const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/fetch.yml/dispatches`, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + String(env.GH_DISPATCH_TOKEN).trim(), Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': UA, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ref: 'main' }),
+  });
+  return r.status === 204 ? 'ok' : `GitHub ${r.status} ${(await r.text()).slice(0, 200)}`;
+}
+
 export default {
+  async scheduled(event, env, ctx) { ctx.waitUntil(dispatch(env).then(m => console.log('hẹn giờ:', m))); },
   async fetch(req, env) {
     const cors = {
       'Access-Control-Allow-Origin': '*',
@@ -115,7 +128,8 @@ export default {
     if (req.method !== 'POST') return json({ error: 'Chỉ nhận POST' }, 405);
     if (!env.APP_PASS || req.headers.get('X-App-Pass') !== env.APP_PASS) return json({ error: 'Sai mật khẩu' }, 401);
 
-    const { title = '', text = '', question = '', history = [] } = await req.json().catch(() => ({}));
+    const { title = '', text = '', question = '', history = [], dispatch: wantDispatch } = await req.json().catch(() => ({}));
+    if (wantDispatch) return json({ dispatch: await dispatch(env) });   // chạy thử hẹn giờ
     if (String(text).length < 200) return json({ error: 'Bài quá ngắn để tóm tắt' }, 400);
     const ask = String(question).trim().slice(0, 600);
     const article = `Tiêu đề: ${String(title).slice(0, 300)}\n\n${String(text).slice(0, 16000)}`;
