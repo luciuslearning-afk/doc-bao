@@ -72,7 +72,7 @@ async function callOpenAI(cfg, system, user) {
   const models = [...(cfg.models?.length ? cfg.models : [cfg.model])];
   let extended = false;
   const shape = 'Chỉ trả về JSON đúng dạng: {"tong_quan": string (1 câu tóm gọn ngày hôm nay), "tin": [{"tieu_de": string (dưới 14 chữ), "tom_tat": string (2-3 câu: chuyện gì, ai, con số chính, vì sao đáng chú ý), "chu_de": string, "ids": [string]}]}. Không viết gì ngoài JSON.';
-  let why = '';
+  let why = '', waits = 0;
   for (let mi = 0; mi < models.length; mi++) {
     const model = models[mi];
     for (const jsonMode of [true, false]) {             // một số model không nhận response_format
@@ -92,6 +92,11 @@ async function callOpenAI(cfg, system, user) {
           why = `${model}: HTTP ${res.status} ${body.error?.code || ''} ${body.error?.message || ''}`.trim();
           console.log('Lỗi AI', why);
           if (res.status === 401 || res.status === 402) return { why };   // sai khoá / hết tiền: thử model khác cũng vô ích
+          if (res.status === 429 && waits < 6) {                         // nhà cung cấp báo gọi quá nhanh: chờ rồi thử lại cùng model
+            const sec = Math.min(60, Math.max(5, +res.headers.get('retry-after') || 0) * 2 ** Math.min(waits, 3));
+            waits++; console.log(`Bị giới hạn tần suất, chờ ${sec}s rồi thử lại (${waits}/6)`);
+            await new Promise(r => setTimeout(r, sec * 1000)); mi--; break;
+          }
           if (res.status === 403 && !extended) {                         // gói không có model này: thêm các model gói cho phép
             extended = true;
             const more = await allowedModels(base);

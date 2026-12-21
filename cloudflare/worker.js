@@ -31,7 +31,7 @@ async function chat(base, key, messages, max_tokens) {
   const clean = t => String(t).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ' ');
   messages = messages.map(m => ({ role: m.role, content: clean(m.content) }));
   const models = [...MODELS];
-  const errs = []; let extended = false;
+  const errs = []; let extended = false, waits = 0;
   for (let i = 0; i < models.length && i < 6; i++) {
     const model = models[i];
     try {
@@ -44,6 +44,10 @@ async function chat(base, key, messages, max_tokens) {
       if (!r.ok) {
         errs.push(`${model}: ${r.status} ${body.error?.code || ''} ${String(body.error?.message || '').slice(0, 120)}`.trim());
         if (r.status === 401) break;
+        if (r.status === 429) {                              // giới hạn tần suất của cả khoá: đổi model vô ích, chờ rồi thử lại
+          if (waits < 2) { waits++; i--; errs.pop(); await new Promise(z => setTimeout(z, Math.min(8, Math.max(3, +r.headers.get('retry-after') || 5)) * 1000)); continue; }
+          const e = new Error('Nhà cung cấp AI đang giới hạn tần suất (429). Đợi 1–2 phút rồi thử lại.'); e.status = 429; throw e;
+        }
         if (r.status === 403 && !extended) {
           extended = true;
           try {
@@ -167,6 +171,6 @@ export default {
       const bullets = r.text.split('\n').map(l => l.replace(/^\s*(?:[-*•–]|\d+[.)])\s*/, '').replace(/\*\*/g, '').trim()).filter(l => l.length > 3);
       if (bullets.length) return json({ bullets, model: r.model });
       return json({ error: 'AI trả về rỗng' }, 502);
-    } catch (e) { return json({ error: 'AI lỗi: ' + e.message }, 502); }
+    } catch (e) { return e.status === 429 ? json({ error: e.message }, 429) : json({ error: 'AI lỗi: ' + e.message }, 502); }
   },
 };
