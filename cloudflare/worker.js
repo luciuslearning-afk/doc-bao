@@ -61,7 +61,7 @@ async function chat(base, key, messages, max_tokens) {
       const text = (body.choices?.[0]?.message?.content || '').trim();
       if (text) return { text, model: body.model || model };
       errs.push(`${model}: trả về rỗng (${body.choices?.[0]?.finish_reason || '?'})`);
-    } catch (e) { errs.push(`${model}: ${e.message}`); }
+    } catch (e) { if (e.status === 429) throw e; errs.push(`${model}: ${e.message}`); }
   }
   throw new Error(errs.join(' | '));
 }
