@@ -3,7 +3,7 @@
 <title>Tủ manga</title>
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob:; connect-src https://www.googleapis.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob:; connect-src https://www.googleapis.com; manifest-src 'self'; frame-src https://drive.google.com https://accounts.google.com; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Tủ manga">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -54,6 +54,7 @@ main{max-width:1240px;margin:auto;padding:calc(18px + var(--t)) max(16px,env(saf
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(140px,44%),1fr));gap:20px 12px}
 .card{display:block;padding:0;background:none;text-align:left;border-radius:0;align-self:start}
 .card .pic{display:block;aspect-ratio:2/3;background:var(--soft);border:3px solid var(--ink);overflow:hidden}
+.lock{display:grid;place-items:center;height:100%;font-weight:600}
 .card img{width:100%;height:100%;object-fit:cover;display:block}
 .card strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:8px;line-height:1.3;font-weight:600;overflow-wrap:anywhere}.card small{font-size:14px}
 .bar{display:block;height:6px;background:var(--soft)}.bar i{display:block;height:100%;background:var(--hot)}
@@ -78,13 +79,15 @@ main{max-width:1240px;margin:auto;padding:calc(18px + var(--t)) max(16px,env(saf
 #hd{top:0;padding-top:calc(8px + var(--t))!important}#hd span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#hd select{width:auto}
 #ft{bottom:0;padding-bottom:calc(8px + var(--b))!important}#ft input{flex:1;padding:0;border:0;background:none;accent-color:#ff6b81}#num{font-variant-numeric:tabular-nums;min-width:68px;text-align:center}
 .quiet #hd{transform:translateY(-105%)}.quiet #ft{transform:translateY(105%)}.quiet .hud{visibility:hidden;transition:transform .2s,visibility 0s .2s!important}
+#pages.k{top:calc(61px + var(--t));bottom:calc(61px + var(--b));overflow:hidden}.k iframe{display:block;width:100%;height:100%;border:0}.k .pg{height:100%}#rd:not(.locked) .lk,#rd.locked #mode{display:none}
+#hd a{color:#ff9aa9;padding:10px 4px}
 #zoom{position:absolute;inset:0;background:#0c0a0d;z-index:2;touch-action:none;overflow:hidden}#zoom img{width:100%;height:100%;object-fit:contain;transform-origin:0 0;-webkit-user-drag:none}
 </style>
 <div id="rd" hidden role="dialog" aria-label="Trình đọc">
  <div id="pages" tabindex="0"></div>
  <div id="zoom" hidden><img alt="Trang phóng to"></div>
- <div class="hud" id="hd"><button id="back">← Tủ</button><span id="ttl"></span><select id="mode" aria-label="Kiểu đọc"><option value="v">Cuộn dọc</option><option value="rtl">Phải → trái</option><option value="ltr">Trái → phải</option></select></div>
- <div class="hud" id="ft"><input type="range" id="seek" min="1" value="1" aria-label="Chọn trang"><span id="num"></span></div>
+ <div class="hud" id="hd"><button id="back">← Tủ</button><span id="ttl"></span><a id="indrive" class="lk" target="_blank" rel="noopener">Mở trong Drive</a><select id="mode" aria-label="Kiểu đọc"><option value="v">Cuộn dọc</option><option value="rtl">Phải → trái</option><option value="ltr">Trái → phải</option></select></div>
+ <div class="hud" id="ft"><button class="lk" id="prev">Trước</button><input type="range" id="seek" min="1" value="1" aria-label="Chọn trang"><span id="num"></span><button class="lk go" id="next">Sau</button></div>
 </div>
 <script>
 {
@@ -145,9 +148,10 @@ async function api(path,params){
     const e=(await r.json().catch(()=>({}))).error||{},why=e.errors?.[0]?.reason||'';
     const slow=r.status===429||/ateLimitExceeded/.test(why);
     if((slow||r.status>=500)&&n<4){await wait(700*2**n+Math.random()*500);continue}
-    throw{code:slow?'rate_limited':r.status>=500?'server_unavailable':why==='accessNotConfigured'?'api_off':r.status===404?'not_found':'tool_error',message:e.message}}}
+    throw{code:slow?'rate_limited':r.status>=500?'server_unavailable':why==='accessNotConfigured'?'api_off':/^cannotDownload/.test(why)||/cannot be downloaded/i.test(e.message||'')?'locked':r.status===404?'not_found':'tool_error',message:e.message}}}
 const why=e=>({auth:'Phiên Google đã hết hạn. Hãy đăng nhập lại.',
   net:'Không có mạng. Kiểm tra kết nối rồi thử lại.',
+  locked:'Chủ file đã tắt quyền tải xuống.',
   api_off:'Dự án Google Cloud chưa bật Google Drive API. Bật lên, đợi vài phút rồi thử lại.',
   not_found:'Không tìm thấy trên Drive, hoặc tài khoản Google này không có quyền xem.',
   rate_limited:'Drive đang giới hạn tốc độ. Đợi một chút rồi thử lại.',
@@ -155,12 +159,12 @@ const why=e=>({auth:'Phiên Google đã hết hạn. Hãy đăng nhập lại.',
   tool_error:'Drive từ chối yêu cầu: '+String(e?.message||'').slice(0,160)}[e?.code]||'Không tải được từ Drive. '+String(e?.message||'').slice(0,160));
 const lists={};
 function list(id,fresh){if(lists[id]&&!fresh)return lists[id];
-  const p=(async()=>{if(!fresh){const c=await cget('l:'+id);if(c&&Date.now()-c.t<36e5)return c.v}
+  const p=(async()=>{if(!fresh){const c=await cget('l2:'+id);if(c&&Date.now()-c.t<36e5)return c.v}
     const m=new Map;let tok;
-    do{const o=await(await api('files',{q:`'${id}' in parents and trashed=false`,fields:'nextPageToken,files(id,name,mimeType,shortcutDetails)',pageSize:1000,supportsAllDrives:true,includeItemsFromAllDrives:true,...(tok&&{pageToken:tok})})).json();
-      (o.files||[]).forEach(x=>{const s=x.shortcutDetails,i=s?.targetId||x.id;m.set(i,{id:i,title:x.name||'',mime:s?.targetMimeType||x.mimeType||''})});tok=o.nextPageToken}while(tok);
+    do{const o=await(await api('files',{q:`'${id}' in parents and trashed=false`,fields:'nextPageToken,files(id,name,mimeType,shortcutDetails,capabilities/canDownload)',pageSize:1000,supportsAllDrives:true,includeItemsFromAllDrives:true,...(tok&&{pageToken:tok})})).json();
+      (o.files||[]).forEach(x=>{const s=x.shortcutDetails,i=s?.targetId||x.id;m.set(i,{id:i,title:x.name||'',mime:s?.targetMimeType||x.mimeType||'',locked:!s&&x.capabilities?.canDownload===false})});tok=o.nextPageToken}while(tok);
     const all=[...m.values()].sort(byName),v={dirs:all.filter(x=>x.mime===FOLDER),imgs:all.filter(x=>x.mime.startsWith('image/')||/\.(jpe?g|png|webp|gif)$/i.test(x.title))};
-    if(all.length)cput('l:'+id,{v});return v})();
+    if(all.length)cput('l2:'+id,{v});return v})();
   lists[id]=p;p.catch(()=>{if(lists[id]===p)delete lists[id]});return p}
 const sniff=u=>u[0]===0xff&&u[1]===0xd8?'image/jpeg':u[0]===0x89&&u[1]===0x50?'image/png':u[0]===0x47&&u[1]===0x49?'image/gif':u[0]===0x52&&u[8]===0x57?'image/webp':'';
 async function fetchImg(f){const c=await cget('i:'+f.id);if(c?.buf)return new Blob([c.buf],{type:c.mime});
@@ -181,7 +185,8 @@ async function cover(id){
   const p=(async()=>{const c=await cget('c:'+id);if(c?.buf)return{url:URL.createObjectURL(new Blob([c.buf],{type:'image/jpeg'})),n:c.n,dirs:c.dirs};
     const l=await list(id);let f=l.imgs[0];if(!f&&l.dirs[0])f=(await list(l.dirs[0].id)).imgs[0];
     const o={url:'',n:l.imgs.length,dirs:l.imgs.length?0:l.dirs.length};if(!f)return o;
-    const b=await fetchImg(f),src=URL.createObjectURL(b),im=new Image;im.src=src;await im.decode();
+    if(f.locked)return{...o,locked:1};let b;try{b=await fetchImg(f)}catch(e){if(e?.code==='locked')return{...o,locked:1};throw e}
+    const src=URL.createObjectURL(b),im=new Image;im.src=src;await im.decode();
     const w=Math.min(420,im.naturalWidth),cv=el('canvas',{width:w,height:Math.round(w*Math.min(im.naturalHeight/im.naturalWidth,1.6))});
     cv.getContext('2d').drawImage(im,0,0,w,w*im.naturalHeight/im.naturalWidth);URL.revokeObjectURL(src);
     const t=await new Promise(r=>cv.toBlob(r,'image/jpeg',.82));o.url=URL.createObjectURL(t);cput('c:'+id,{buf:await t.arrayBuffer(),n:o.n,dirs:o.dirs});return o})();
@@ -189,7 +194,7 @@ async function cover(id){
 const onscreen=new Set;
 const io=new IntersectionObserver(es=>es.forEach(e=>{const c=e.target;if(!e.isIntersecting){onscreen.delete(c);return}onscreen.add(c);if(c.dataset.on)return;c.dataset.on=1;
   queue(()=>cover(c.dataset.id),()=>!c.isConnected||!$('rd').hidden?Infinity:onscreen.has(c)?1:5).then(o=>fill(c,o)).catch(x=>{delete c.dataset.on;if(!x?.skip)c.querySelector('small').textContent='Chưa tải được bìa'})}),{rootMargin:'300px'});
-function fill(c,o){const pic=c.querySelector('.pic');if(o.url)pic.replaceChildren(el('img',{src:o.url,alt:''}));
+function fill(c,o){const pic=c.querySelector('.pic');if(o.url)pic.replaceChildren(el('img',{src:o.url,alt:''}));else if(o.locked)pic.replaceChildren(el('span',{className:'lock',textContent:'Chỉ xem'}));
   const s=c.querySelector('small');if(!s.dataset.p)s.textContent=o.dirs?o.dirs+' chương':o.n?o.n+' trang':'Chưa có ảnh'}
 /* tiến độ của một truyện: của chính nó hoặc chương đọc gần nhất trong nó */
 const prog=id=>P[id]||Object.values(P).filter(p=>p.up===id).sort((a,b)=>b.t-a.t)[0];
@@ -236,48 +241,58 @@ $('up').onclick=()=>start();$('q').oninput=draw;$('sort').onchange=e=>{S.sort=e.
 const pages=$('pages');let B=null,cur=0,token=0,tm,zoomed=false;const dims={};
 async function openBook(x,up){
   const my=++token;B=null;$('rd').hidden=false;$('rd').classList.remove('quiet');document.body.style.overflow='hidden';if(location.hash!=='#doc')location.hash='doc';
-  $('ttl').textContent=x.title;$('num').textContent='';pages.className='';pages.replaceChildren(el('p',{textContent:'Đang mở…',style:'padding:90px 16px;text-align:center'}));
+  $('ttl').textContent=x.title;$('num').textContent='';$('rd').classList.remove('locked');pages.className='';pages.replaceChildren(el('p',{textContent:'Đang mở…',style:'padding:90px 16px;text-align:center'}));
   try{const l=await list(x.id),sib=up?(await list(up.id)).dirs:[];if(my!==token)return;if(!l.imgs.length)throw{message:'Folder chưa có ảnh nào.'};
-    B={id:x.id,title:x.title,up,imgs:l.imgs,next:sib[sib.findIndex(s=>s.id===x.id)+1]||null,state:l.imgs.map(()=>({}))};
+    B={id:x.id,title:x.title,up,imgs:l.imgs,next:sib[sib.findIndex(s=>s.id===x.id)+1]||null,state:l.imgs.map(()=>({})),locked:l.imgs.some(f=>f.locked)};
     const p=P[x.id];cur=p?Math.min(p.i,l.imgs.length-1):0;if(p&&cur===l.imgs.length-1)cur=0;layout();pages.focus({preventScroll:true});
   }catch(e){if(my===token)pages.replaceChildren(el('p',{textContent:why(e),style:'padding:90px 16px;text-align:center'}),el('p',{style:'text-align:center'},el('button',{className:'go',textContent:'Thử lại',onclick:()=>openBook(x,up)})))}
 }
 const vert=()=>S.mode==='v';
 function layout(){
   B.state.forEach(s=>{if(s.url)URL.revokeObjectURL(s.url)});B.state=B.imgs.map(()=>({}));
+  $('rd').classList.toggle('locked',B.locked);if(B.locked){pages.className='k';pages.dir=$('seek').dir='ltr';$('seek').max=B.imgs.length;B.shown=-1;$('rd').classList.remove('quiet');return go(cur)}
   pages.className=vert()?'v':'h';pages.dir=S.mode==='rtl'?'rtl':'ltr';$('seek').dir=pages.dir;$('mode').value=S.mode;
   const ps=B.imgs.map((f,i)=>{const d=el('div',{className:'pg'},el('span',{className:'w',textContent:'Trang '+(i+1)}));if(dims[f.id])d.style.aspectRatio=vert()?dims[f.id]:'';B.state[i].el=d;return d});
+  pages.replaceChildren(...ps,endBox());$('seek').max=B.imgs.length;go(cur);hud();near();
+}
+function endBox(){
   const box=el('div',{},el('h2',{textContent:B.next?'Hết chương':'Hết truyện'}));box.dir='ltr';
   if(B.next){const n=B.next,u=B.up;box.append(el('button',{className:'go',textContent:'Đọc tiếp: '+n.title,onclick:()=>openBook(n,u)}))}
   box.append(el('button',{textContent:'Về tủ truyện',onclick:closeBook}),el('button',{textContent:'Đọc lại từ đầu',onclick:()=>go(0)}));
-  pages.replaceChildren(...ps,el('div',{className:'pg end'},box));$('seek').max=B.imgs.length;go(cur);hud();near();
-}
-function go(i,smooth){i=Math.max(0,Math.min(i,B.imgs.length));const e=pages.children[i];
+  return el('div',{className:'pg end'},box)}
+/* truyện bị chủ file tắt quyền tải: xem từng trang bằng trình xem nhúng chính thức của Google Drive */
+function goLocked(i){
+  if(i===B.shown)return;B.shown=i;$('prev').disabled=i===0;$('next').disabled=i>=B.imgs.length;
+  if(i>=B.imgs.length)return pages.replaceChildren(endBox());
+  cur=i;hud();const u='https://drive.google.com/file/d/'+encodeURIComponent(B.imgs[i].id);$('indrive').href=u+'/view';
+  pages.replaceChildren(el('iframe',{src:u+'/preview',title:'Trang '+(i+1),allow:'fullscreen'}));clearTimeout(tm);tm=setTimeout(save,700)}
+function go(i,smooth){i=Math.max(0,Math.min(i,B.imgs.length));if(B.locked)return goLocked(i);const e=pages.children[i];
   if(vert())pages.scrollTop=e.offsetTop;else pages.scrollTo({left:(S.mode==='rtl'?-1:1)*i*pages.clientWidth,behavior:smooth&&!matchMedia('(prefers-reduced-motion:reduce)').matches?'smooth':'instant'})}
 const hud=()=>{$('num').textContent=cur+1+' / '+B.imgs.length;$('seek').value=cur+1};
 function save(){if(!B)return;const b=B;P[b.id]={id:b.id,title:b.title,i:cur,n:b.imgs.length,t:Date.now(),root:S.root,up:b.up?.id||'',upTitle:b.up?.title||''};local()}
 /* giữ ảnh quanh trang đang đọc, bỏ ảnh ở xa cho nhẹ máy */
-function near(){const b=B;if(!b)return;b.state.forEach((s,i)=>{const d=i-cur;if(d>=-3&&d<=6)load(b,i);else if(s.url&&(d<-8||d>12)){URL.revokeObjectURL(s.url);s.url='';s.el.replaceChildren(el('span',{className:'w',textContent:'Trang '+(i+1)}))}})}
+function near(){const b=B;if(!b||b.locked)return;b.state.forEach((s,i)=>{const d=i-cur;if(d>=-3&&d<=6)load(b,i);else if(s.url&&(d<-8||d>12)){URL.revokeObjectURL(s.url);s.url='';s.el.replaceChildren(el('span',{className:'w',textContent:'Trang '+(i+1)}))}})}
 function load(b,i){const s=b.state[i],f=b.imgs[i];if(s.url||s.busy||s.err)return;s.busy=1;
   queue(()=>fetchImg(f),()=>{if(B!==b||b.state[i]!==s)return Infinity;const d=i-cur;return d<-4||d>8?Infinity:d<0?-d*2+1:d}).then(async bl=>{
     const url=URL.createObjectURL(bl),im=el('img',{src:url,alt:'Trang '+(i+1),draggable:false});try{await im.decode()}catch{URL.revokeObjectURL(url);throw{message:'Ảnh bị lỗi hoặc trình duyệt không đọc được.'}}
     if(B!==b||b.state[i]!==s){URL.revokeObjectURL(url);return}s.url=url;s.busy=0;
     if(vert()){const h=s.el.offsetHeight,above=s.el.offsetTop+h<=pages.scrollTop+1;s.el.style.aspectRatio=dims[f.id]=im.naturalWidth+'/'+im.naturalHeight;s.el.replaceChildren(im);if(above)pages.scrollTop+=s.el.offsetHeight-h}else{dims[f.id]=im.naturalWidth+'/'+im.naturalHeight;s.el.replaceChildren(im)}
-  }).catch(e=>{s.busy=0;if(e?.skip||B!==b)return;s.err=1;
+  }).catch(e=>{s.busy=0;if(e?.skip||B!==b)return;if(e?.code==='locked'){if(!b.locked){b.locked=true;layout()}return}s.err=1;
     s.el.replaceChildren(el('span',{className:'w'},el('span',{textContent:'Trang '+(i+1)+': '+why(e)}),el('button',{className:'go',textContent:'Tải lại trang này',onclick:()=>{s.err=0;s.el.replaceChildren(el('span',{className:'w',textContent:'Đang tải…'}));load(b,i)}}),el('a',{href:'https://drive.google.com/file/d/'+encodeURIComponent(f.id)+'/view',target:'_blank',rel:'noopener',textContent:'Mở trong Drive',style:'color:#ff9aa9'})))})}
 let raf=0;
-pages.addEventListener('scroll',()=>{if(raf||!B)return;raf=requestAnimationFrame(()=>{raf=0;if(!B)return;let i;
+pages.addEventListener('scroll',()=>{if(raf||!B||B.locked)return;raf=requestAnimationFrame(()=>{raf=0;if(!B||B.locked)return;let i;
   if(vert()){const y=pages.scrollTop+pages.clientHeight*.4;let lo=0,hi=B.imgs.length-1;while(lo<hi){const m=lo+hi+1>>1;if(B.state[m].el.offsetTop<=y)lo=m;else hi=m-1}i=lo;if(pages.scrollTop+pages.clientHeight>=pages.scrollHeight-150)i=B.imgs.length-1}
   else i=Math.min(B.imgs.length-1,Math.round(Math.abs(pages.scrollLeft)/pages.clientWidth));
   if(i!==cur){cur=i;hud();near();clearTimeout(tm);tm=setTimeout(save,700)}})},{passive:true});
-addEventListener('resize',()=>{if(B&&!zoomed)go(cur)});
+addEventListener('resize',()=>{if(B&&!zoomed&&!B.locked)go(cur)});
 function shut(){if($('rd').hidden)return;clearTimeout(tm);if(B){save();B.state.forEach(s=>s.url&&URL.revokeObjectURL(s.url))}B=null;token++;unzoom();pages.replaceChildren();$('rd').hidden=true;document.body.style.overflow='';note('');draw()}
 function closeBook(){if(location.hash==='#doc')history.replaceState(null,'','#');shut()}
 addEventListener('hashchange',()=>{if(location.hash!=='#doc')shut()});
 addEventListener('pagehide',()=>B&&save());document.addEventListener('visibilitychange',()=>document.hidden&&B&&save());
-$('back').onclick=closeBook;$('seek').oninput=e=>B&&go(e.target.value-1);
+$('back').onclick=closeBook;let sk;$('seek').oninput=e=>{if(!B)return;const i=e.target.value-1;if(!B.locked)return go(i);clearTimeout(sk);sk=setTimeout(()=>B?.locked&&go(i),300)};
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 $('mode').onchange=e=>{S.mode=e.target.value;saveS();if(B)layout()};
-const step=d=>{if(!B)return;if(vert())pages.scrollBy({top:d*pages.clientHeight*.85,behavior:'smooth'});else go(Math.round(Math.abs(pages.scrollLeft)/pages.clientWidth)+d,true)};
+const step=d=>{if(!B)return;if(B.locked)return go(B.shown+d);if(vert())pages.scrollBy({top:d*pages.clientHeight*.85,behavior:'smooth'});else go(Math.round(Math.abs(pages.scrollLeft)/pages.clientWidth)+d,true)};
 addEventListener('keydown',e=>{if($('rd').hidden||/INPUT|SELECT/.test(e.target.tagName))return;const r=S.mode==='rtl'?-1:1;
   const f={ArrowRight:()=>step(r),ArrowLeft:()=>step(-r),ArrowDown:()=>step(1),ArrowUp:()=>step(-1),Escape:()=>zoomed?unzoom():closeBook()}[e.key]||(e.key===' '&&e.target.tagName!=='BUTTON'?()=>step(e.shiftKey?-1:1):null);if(f){e.preventDefault();f()}});
 
@@ -287,7 +302,7 @@ const put=()=>{const w=Z.clientWidth,h=Z.clientHeight;z.x=Math.min(0,Math.max(w-
 const scaleAt=(s,x,y)=>{s=Math.max(1,Math.min(6,s));z.x=x-(x-z.x)*s/z.s;z.y=y-(y-z.y)*s/z.s;z.s=s;put()};
 function zoom(){const u=B?.state[cur]?.url;if(!u)return false;zi.src=u;z={s:1,x:0,y:0};Z.hidden=false;zoomed=true;put();$('rd').classList.add('quiet');return true}
 function unzoom(){Z.hidden=true;zoomed=false;zi.removeAttribute('src')}
-$('rd').addEventListener('click',e=>{if(!B||e.target.closest('button,a,.hud,.end div'))return;const x=e.clientX,y=e.clientY;
+$('rd').addEventListener('click',e=>{if(!B||B.locked||e.target.closest('button,a,.hud,.end div'))return;const x=e.clientX,y=e.clientY;
   if(tap){clearTimeout(tap);tap=0;if(zoomed)unzoom();else if(zoom())scaleAt(2.2,x,y);return}
   tap=setTimeout(()=>{tap=0;if(zoomed||!B)return;const f=x/innerWidth;if(!vert()&&(f<.3||f>.7))step((f>.7?1:-1)*(S.mode==='rtl'?-1:1));else $('rd').classList.toggle('quiet')},240)});
 const mid=t=>({x:(t[0].clientX+t[1].clientX)/2,y:(t[0].clientY+t[1].clientY)/2,d:Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY)});
