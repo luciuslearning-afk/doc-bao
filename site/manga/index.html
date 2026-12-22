@@ -3,7 +3,7 @@
 <title>Tủ manga</title>
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob:; connect-src https://www.googleapis.com; manifest-src 'self'; frame-src https://drive.google.com https://accounts.google.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: https://*.googleusercontent.com; connect-src https://www.googleapis.com; manifest-src 'self'; frame-src https://drive.google.com https://accounts.google.com; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Tủ manga">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -54,14 +54,14 @@ main{max-width:1240px;margin:auto;padding:calc(18px + var(--t)) max(16px,env(saf
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(140px,44%),1fr));gap:20px 12px}
 .card{display:block;padding:0;background:none;text-align:left;border-radius:0;align-self:start}
 .card .pic{display:block;aspect-ratio:2/3;background:var(--soft);border:3px solid var(--ink);overflow:hidden}
-.lock{display:grid;place-items:center;height:100%;font-weight:600}
+.lock{color:var(--ink);background:var(--soft);display:grid;place-items:center;height:100%;font-weight:600}
 .card img{width:100%;height:100%;object-fit:cover;display:block}
 .card strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:8px;line-height:1.3;font-weight:600;overflow-wrap:anywhere}.card small{font-size:14px}
 .bar{display:block;height:6px;background:var(--soft)}.bar i{display:block;height:100%;background:var(--hot)}
 </style>
  <button id="cont" hidden><span class="pic"></span><span class="txt"><h2></h2><b></b></span></button>
  <button id="up" hidden>← Tất cả truyện</button>
- <div class="tools"><input id="q" type="search" placeholder="Tìm truyện" aria-label="Tìm truyện"><select id="sort" aria-label="Sắp xếp"><option value="name">Theo tên</option><option value="recent">Mới đọc</option></select></div>
+ <div class="tools"><input id="q" type="search" placeholder="Tìm truyện" aria-label="Tìm truyện"><select id="sort" aria-label="Sắp xếp"><option value="name">Theo tên</option><option value="mod">Mới cập nhật</option><option value="recent">Mới đọc</option></select></div>
  <div id="grid"></div>
 </section>
 </main>
@@ -159,12 +159,12 @@ const why=e=>({auth:'Phiên Google đã hết hạn. Hãy đăng nhập lại.',
   tool_error:'Drive từ chối yêu cầu: '+String(e?.message||'').slice(0,160)}[e?.code]||'Không tải được từ Drive. '+String(e?.message||'').slice(0,160));
 const lists={};
 function list(id,fresh){if(lists[id]&&!fresh)return lists[id];
-  const p=(async()=>{if(!fresh){const c=await cget('l2:'+id);if(c&&Date.now()-c.t<36e5)return c.v}
+  const p=(async()=>{if(!fresh){const c=await cget('l3:'+id);if(c&&Date.now()-c.t<36e5)return c.v}
     const m=new Map;let tok;
-    do{const o=await(await api('files',{q:`'${id}' in parents and trashed=false`,fields:'nextPageToken,files(id,name,mimeType,shortcutDetails,capabilities/canDownload)',pageSize:1000,supportsAllDrives:true,includeItemsFromAllDrives:true,...(tok&&{pageToken:tok})})).json();
-      (o.files||[]).forEach(x=>{const s=x.shortcutDetails,i=s?.targetId||x.id;m.set(i,{id:i,title:x.name||'',mime:s?.targetMimeType||x.mimeType||'',locked:!s&&x.capabilities?.canDownload===false})});tok=o.nextPageToken}while(tok);
+    do{const o=await(await api('files',{q:`'${id}' in parents and trashed=false`,fields:'nextPageToken,files(id,name,mimeType,shortcutDetails,capabilities/canDownload,modifiedTime,thumbnailLink)',pageSize:1000,supportsAllDrives:true,includeItemsFromAllDrives:true,...(tok&&{pageToken:tok})})).json();
+      (o.files||[]).forEach(x=>{const s=x.shortcutDetails,i=s?.targetId||x.id;m.set(i,{id:i,title:x.name||'',mime:s?.targetMimeType||x.mimeType||'',mod:Date.parse(x.modifiedTime)||0,thumb:x.thumbnailLink||'',locked:!s&&x.capabilities?.canDownload===false})});tok=o.nextPageToken}while(tok);
     const all=[...m.values()].sort(byName),v={dirs:all.filter(x=>x.mime===FOLDER),imgs:all.filter(x=>x.mime.startsWith('image/')||/\.(jpe?g|png|webp|gif)$/i.test(x.title))};
-    if(all.length)cput('l2:'+id,{v});return v})();
+    if(all.length)cput('l3:'+id,{v});return v})();
   lists[id]=p;p.catch(()=>{if(lists[id]===p)delete lists[id]});return p}
 const sniff=u=>u[0]===0xff&&u[1]===0xd8?'image/jpeg':u[0]===0x89&&u[1]===0x50?'image/png':u[0]===0x47&&u[1]===0x49?'image/gif':u[0]===0x52&&u[8]===0x57?'image/webp':'';
 async function fetchImg(f){const c=await cget('i:'+f.id);if(c?.buf)return new Blob([c.buf],{type:c.mime});
@@ -185,7 +185,7 @@ async function cover(id){
   const p=(async()=>{const c=await cget('c:'+id);if(c?.buf)return{url:URL.createObjectURL(new Blob([c.buf],{type:'image/jpeg'})),n:c.n,dirs:c.dirs};
     const l=await list(id);let f=l.imgs[0];if(!f&&l.dirs[0])f=(await list(l.dirs[0].id)).imgs[0];
     const o={url:'',n:l.imgs.length,dirs:l.imgs.length?0:l.dirs.length};if(!f)return o;
-    if(f.locked)return{...o,locked:1};let b;try{b=await fetchImg(f)}catch(e){if(e?.code==='locked')return{...o,locked:1};throw e}
+    if(f.locked)return{...o,locked:1,thumb:f.thumb};let b;try{b=await fetchImg(f)}catch(e){if(e?.code==='locked')return{...o,locked:1,thumb:f.thumb};throw e}
     const src=URL.createObjectURL(b),im=new Image;im.src=src;await im.decode();
     const w=Math.min(420,im.naturalWidth),cv=el('canvas',{width:w,height:Math.round(w*Math.min(im.naturalHeight/im.naturalWidth,1.6))});
     cv.getContext('2d').drawImage(im,0,0,w,w*im.naturalHeight/im.naturalWidth);URL.revokeObjectURL(src);
@@ -194,14 +194,16 @@ async function cover(id){
 const onscreen=new Set;
 const io=new IntersectionObserver(es=>es.forEach(e=>{const c=e.target;if(!e.isIntersecting){onscreen.delete(c);return}onscreen.add(c);if(c.dataset.on)return;c.dataset.on=1;
   queue(()=>cover(c.dataset.id),()=>!c.isConnected||!$('rd').hidden?Infinity:onscreen.has(c)?1:5).then(o=>fill(c,o)).catch(x=>{delete c.dataset.on;if(!x?.skip)c.querySelector('small').textContent='Chưa tải được bìa'})}),{rootMargin:'300px'});
-function fill(c,o){const pic=c.querySelector('.pic');if(o.url)pic.replaceChildren(el('img',{src:o.url,alt:''}));else if(o.locked)pic.replaceChildren(el('span',{className:'lock',textContent:'Chỉ xem'}));
+/* truyện bị khoá tải: dùng ảnh thu nhỏ Drive cấp sẵn (cỡ mặc định) làm bìa, không có thì ghi "Chỉ xem" */
+function lockPic(pic,o){const t=()=>pic.replaceChildren(el('span',{className:'lock',textContent:'Chỉ xem'}));if(o.thumb)pic.replaceChildren(el('img',{src:o.thumb,alt:'',onerror:t}));else t()}
+function fill(c,o){const pic=c.querySelector('.pic');if(o.url)pic.replaceChildren(el('img',{src:o.url,alt:''}));else if(o.locked)lockPic(pic,o);
   const s=c.querySelector('small');if(!s.dataset.p)s.textContent=o.dirs?o.dirs+' chương':o.n?o.n+' trang':'Chưa có ảnh'}
 /* tiến độ của một truyện: của chính nó hoặc chương đọc gần nhất trong nó */
 const prog=id=>P[id]||Object.values(P).filter(p=>p.up===id).sort((a,b)=>b.t-a.t)[0];
 function draw(){
   io.disconnect();onscreen.clear();const q=plain($('q').value.trim());$('sort').value=S.sort;
   $('up').hidden=!parent;$('name').textContent=parent?parent.title:S.rootName||'Tủ manga';
-  let a=items.filter(x=>plain(x.title).includes(q));if(S.sort==='recent')a=[...a].sort((x,y)=>(prog(y.id)?.t||0)-(prog(x.id)?.t||0)||byName(x,y));
+  let a=items.filter(x=>plain(x.title).includes(q));if(S.sort==='mod')a=[...a].sort((x,y)=>(y.mod||0)-(x.mod||0)||byName(x,y));if(S.sort==='recent')a=[...a].sort((x,y)=>(prog(y.id)?.t||0)-(prog(x.id)?.t||0)||byName(x,y));
   $('grid').replaceChildren(...a.map(x=>{const p=prog(x.id),s=el('small',{textContent:p?(p.id===x.id?`Trang ${p.i+1}/${p.n}`:`${p.title}, trang ${p.i+1}`):'\u00a0'});if(p)s.dataset.p=1;
     const c=el('button',{className:'card',onclick:()=>openItem(x)},el('span',{className:'pic'}));
     if(p){const b=el('i');b.style.width=(p.i+1)/p.n*100+'%';c.append(el('span',{className:'bar'},b))}
@@ -209,7 +211,7 @@ function draw(){
   if(items.length&&!a.length)$('grid').append(el('p',{textContent:'Không có truyện nào khớp.'}));
   const last=Object.values(P).filter(p=>p.root===S.root).sort((a,b)=>b.t-a.t)[0],k=$('cont');k.hidden=!last||!!parent||!!q;
   if(last&&!k.hidden){k.querySelector('h2').textContent=last.upTitle?last.upTitle+' – '+last.title:last.title;k.querySelector('b').textContent=`Đọc tiếp trang ${last.i+1}/${last.n}`;
-    k.onclick=()=>openBook(last,last.up?{id:last.up,title:last.upTitle}:null);const g=k.querySelector('.pic');if(g.dataset.id!==last.id){g.dataset.id=last.id;g.replaceChildren();queue(()=>cover(last.id),()=>0).then(o=>{if(o.url&&g.dataset.id===last.id)g.replaceChildren(el('img',{src:o.url,alt:''}))}).catch(()=>{delete g.dataset.id})}}
+    k.onclick=()=>openBook(last,last.up?{id:last.up,title:last.upTitle}:null);const g=k.querySelector('.pic');if(g.dataset.id!==last.id){g.dataset.id=last.id;g.replaceChildren();queue(()=>cover(last.id),()=>0).then(o=>{if(g.dataset.id!==last.id)return;if(o.url)g.replaceChildren(el('img',{src:o.url,alt:''}));else if(o.locked)lockPic(g,o)}).catch(()=>{delete g.dataset.id})}}
 }
 async function start(fresh){
   const g=++gen;parent=null;if(!S.root){show('setup');return}show('lib');items=[];draw();note('Đang mở folder trên Drive…');
