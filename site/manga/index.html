@@ -79,7 +79,7 @@ main{max-width:1240px;margin:auto;padding:calc(18px + var(--t)) max(16px,env(saf
 #hd{top:0;padding-top:calc(8px + var(--t))!important}#hd span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#hd select{width:auto}
 #ft{bottom:0;padding-bottom:calc(8px + var(--b))!important}#ft input{flex:1;padding:0;border:0;background:none;accent-color:#ff6b81}#num{font-variant-numeric:tabular-nums;min-width:68px;text-align:center}
 .quiet #hd{transform:translateY(-105%)}.quiet #ft{transform:translateY(105%)}.quiet .hud{visibility:hidden;transition:transform .2s,visibility 0s .2s!important}
-#pages.k{top:calc(61px + var(--t));bottom:calc(61px + var(--b));overflow:hidden}.k iframe{display:block;width:100%;height:100%;border:0}.k .pg{height:100%}#rd:not(.locked) .lk,#rd.locked #mode{display:none}
+#pages.k{top:calc(61px + var(--t));bottom:calc(61px + var(--b));overflow:hidden}.k iframe{position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden}.k iframe.on{visibility:visible}.k .pg{height:100%}#rd:not(.locked) .lk,#rd.locked #mode{display:none}
 #hd a{color:#ff9aa9;padding:10px 4px}
 #zoom{position:absolute;inset:0;background:#0c0a0d;z-index:2;touch-action:none;overflow:hidden}#zoom img{width:100%;height:100%;object-fit:contain;transform-origin:0 0;-webkit-user-drag:none}
 </style>
@@ -250,7 +250,7 @@ async function openBook(x,up){
 const vert=()=>S.mode==='v';
 function layout(){
   B.state.forEach(s=>{if(s.url)URL.revokeObjectURL(s.url)});B.state=B.imgs.map(()=>({}));
-  $('rd').classList.toggle('locked',B.locked);if(B.locked){pages.className='k';pages.dir=$('seek').dir='ltr';$('seek').max=B.imgs.length;B.shown=-1;$('rd').classList.remove('quiet');return go(cur)}
+  $('rd').classList.toggle('locked',B.locked);if(B.locked){pages.className='k';pages.dir=$('seek').dir='ltr';$('seek').max=B.imgs.length;B.shown=-1;B.fr=new Map;pages.replaceChildren();$('rd').classList.remove('quiet');return go(cur)}
   pages.className=vert()?'v':'h';pages.dir=S.mode==='rtl'?'rtl':'ltr';$('seek').dir=pages.dir;$('mode').value=S.mode;
   const ps=B.imgs.map((f,i)=>{const d=el('div',{className:'pg'},el('span',{className:'w',textContent:'Trang '+(i+1)}));if(dims[f.id])d.style.aspectRatio=vert()?dims[f.id]:'';B.state[i].el=d;return d});
   pages.replaceChildren(...ps,endBox());$('seek').max=B.imgs.length;go(cur);hud();near();
@@ -263,9 +263,14 @@ function endBox(){
 /* truyện bị chủ file tắt quyền tải: xem từng trang bằng trình xem nhúng chính thức của Google Drive */
 function goLocked(i){
   if(i===B.shown)return;B.shown=i;$('prev').disabled=i===0;$('next').disabled=i>=B.imgs.length;
-  if(i>=B.imgs.length)return pages.replaceChildren(endBox());
+  pages.querySelector('.end')?.remove();B.fr.forEach(f=>f.classList.remove('on'));
+  if(i>=B.imgs.length)return pages.append(endBox());
   cur=i;hud();const u='https://drive.google.com/file/d/'+encodeURIComponent(B.imgs[i].id);$('indrive').href=u+'/view';
-  pages.replaceChildren(el('iframe',{src:u+'/preview',title:'Trang '+(i+1),allow:'fullscreen'}));clearTimeout(tm);tm=setTimeout(save,700)}
+  /* mở sẵn 3 trang sau và giữ 1 trang trước; trang đang xem luôn tải trước tiên. Không di chuyển iframe trong DOM vì sẽ bị tải lại */
+  const b=B;for(const[k,f]of b.fr)if(k<i-1||k>i+3){f.remove();b.fr.delete(k)}
+  const open=k=>{let f=b.fr.get(k);if(!f){f=el('iframe',{title:'Trang '+(k+1),src:'https://drive.google.com/file/d/'+encodeURIComponent(b.imgs[k].id)+'/preview'});f.onload=()=>{f.ready=1;ahead()};b.fr.set(k,f);pages.append(f)}return f};
+  const ahead=()=>{if(B!==b||b.shown>=b.imgs.length||!b.fr.get(b.shown)?.ready)return;for(let k=b.shown+1;k<=b.shown+3&&k<b.imgs.length;k++){const f=b.fr.get(k);if(!f){open(k);return}if(!f.ready)return}};
+  open(i).classList.add('on');ahead();clearTimeout(tm);tm=setTimeout(save,700)}
 function go(i,smooth){i=Math.max(0,Math.min(i,B.imgs.length));if(B.locked)return goLocked(i);const e=pages.children[i];
   if(vert())pages.scrollTop=e.offsetTop;else pages.scrollTo({left:(S.mode==='rtl'?-1:1)*i*pages.clientWidth,behavior:smooth&&!matchMedia('(prefers-reduced-motion:reduce)').matches?'smooth':'instant'})}
 const hud=()=>{$('num').textContent=cur+1+' / '+B.imgs.length;$('seek').value=cur+1};
