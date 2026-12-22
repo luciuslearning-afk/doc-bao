@@ -3,7 +3,7 @@
 <title>Tủ manga</title>
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: https://*.googleusercontent.com; connect-src https://www.googleapis.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: https://*.googleusercontent.com; connect-src https://www.googleapis.com; manifest-src 'self'; frame-src https://drive.google.com https://accounts.google.com; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Tủ manga">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -16,8 +16,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Be Vietnam Pr
 h1,h2{font-family:"Dela Gothic One","Be Vietnam Pro",sans-serif;font-weight:400;line-height:1.15;margin:0;overflow-wrap:anywhere}
 button,input,select{font:inherit;color:inherit}
 button{min-height:44px;border:0;border-radius:4px;padding:0 16px;background:var(--soft);cursor:pointer}
-a.go{display:inline-grid;place-items:center;min-height:44px;padding:0 16px;border-radius:4px;text-decoration:none}a.card{color:inherit;text-decoration:none}
-button.go,a.go{background:var(--hot);color:var(--onhot);font-weight:600}
+button.go{background:var(--hot);color:var(--onhot);font-weight:600}
 input,select{min-height:44px;border:2px solid var(--ink);border-radius:4px;background:var(--soft);padding:0 12px;width:100%}
 :focus-visible{outline:3px solid var(--hot);outline-offset:2px}[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -75,20 +74,20 @@ main{max-width:1240px;margin:auto;padding:calc(18px + var(--t)) max(16px,env(saf
 .h{display:flex;overflow-y:hidden!important;scroll-snap-type:x mandatory;scrollbar-width:none}.h .pg{flex:0 0 100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always}
 .pg .w{position:absolute;padding:16px;text-align:center;color:#c9bcc2;display:grid;gap:10px;justify-items:center}
 .v .end{aspect-ratio:auto;padding:60px 16px 120px}.end div{display:grid;gap:12px;justify-items:center;text-align:center}
-#rd button,#rd select{background:#2b2229;color:#f4eef0;border-color:#6d5a65}#rd button.go,#rd a.go{background:#ff6b81;color:#1d0b12}
+#rd button,#rd select{background:#2b2229;color:#f4eef0;border-color:#6d5a65}#rd button.go{background:#ff6b81;color:#1d0b12}
 #rd .hud{position:absolute;left:0;right:0;background:#0c0a0dee;padding:8px 12px;display:flex;gap:8px;align-items:center;transition:transform .2s;z-index:3}
 #hd{top:0;padding-top:calc(8px + var(--t))!important}#hd span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#hd select{width:auto}
 #ft{bottom:0;padding-bottom:calc(8px + var(--b))!important}#ft input{flex:1;padding:0;border:0;background:none;accent-color:#ff6b81}#num{font-variant-numeric:tabular-nums;min-width:68px;text-align:center}
 .quiet #hd{transform:translateY(-105%)}.quiet #ft{transform:translateY(105%)}.quiet .hud{visibility:hidden;transition:transform .2s,visibility 0s .2s!important}
-#rd.locked #mode,#rd.locked #ft{display:none}
-.only{min-height:100%;display:grid;align-content:center;justify-items:center;gap:14px;padding:90px 24px;text-align:center}.only p{max-width:34em;margin:0}
+#pages.k{top:calc(61px + var(--t));bottom:calc(61px + var(--b));overflow:hidden}.k iframe{position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden}.k iframe.on{visibility:visible}.k .pg{height:100%}#rd:not(.locked) .lk,#rd.locked #mode{display:none}
+#hd a{color:#ff9aa9;padding:10px 4px}
 #zoom{position:absolute;inset:0;background:#0c0a0d;z-index:2;touch-action:none;overflow:hidden}#zoom img{width:100%;height:100%;object-fit:contain;transform-origin:0 0;-webkit-user-drag:none}
 </style>
 <div id="rd" hidden role="dialog" aria-label="Trình đọc">
  <div id="pages" tabindex="0"></div>
  <div id="zoom" hidden><img alt="Trang phóng to"></div>
- <div class="hud" id="hd"><button id="back">← Tủ</button><span id="ttl"></span><select id="mode" aria-label="Kiểu đọc"><option value="v">Cuộn dọc</option><option value="rtl">Phải → trái</option><option value="ltr">Trái → phải</option></select></div>
- <div class="hud" id="ft"><input type="range" id="seek" min="1" value="1" aria-label="Chọn trang"><span id="num"></span></div>
+ <div class="hud" id="hd"><button id="back">← Tủ</button><span id="ttl"></span><a id="indrive" class="lk" target="_blank" rel="noopener">Mở trong Drive</a><select id="mode" aria-label="Kiểu đọc"><option value="v">Cuộn dọc</option><option value="rtl">Phải → trái</option><option value="ltr">Trái → phải</option></select></div>
+ <div class="hud" id="ft"><button class="lk" id="prev">Trước</button><input type="range" id="seek" min="1" value="1" aria-label="Chọn trang"><span id="num"></span><button class="lk go" id="next">Sau</button></div>
 </div>
 <script>
 {
@@ -196,13 +195,9 @@ const onscreen=new Set;
 const io=new IntersectionObserver(es=>es.forEach(e=>{const c=e.target;if(!e.isIntersecting){onscreen.delete(c);return}onscreen.add(c);if(c.dataset.on)return;c.dataset.on=1;
   queue(()=>cover(c.dataset.id),()=>!c.isConnected||!$('rd').hidden?Infinity:onscreen.has(c)?1:5).then(o=>fill(c,o)).catch(x=>{delete c.dataset.on;if(!x?.skip)c.querySelector('small').textContent='Chưa tải được bìa'})}),{rootMargin:'300px'});
 /* truyện bị khoá tải: dùng ảnh thu nhỏ Drive cấp sẵn (cỡ mặc định) làm bìa, không có thì ghi "Chỉ xem" */
-const driveLink=(id,o,...k)=>el('a',{href:'https://drive.google.com/drive/folders/'+encodeURIComponent(id),target:'_blank',rel:'noopener',...o},...k);
-const forget=id=>{if(!P[id])return false;delete P[id];local();return true};
 function lockPic(pic,o){const t=()=>pic.replaceChildren(el('span',{className:'lock',textContent:'Chỉ xem'}));if(o.thumb)pic.replaceChildren(el('img',{src:o.thumb,alt:'',onerror:t}));else t()}
 function fill(c,o){const pic=c.querySelector('.pic');if(o.url)pic.replaceChildren(el('img',{src:o.url,alt:''}));else if(o.locked)lockPic(pic,o);
-  const s=c.querySelector('small');if(!s.dataset.p)s.textContent=o.dirs?o.dirs+' chương':o.n?o.n+' trang':'Chưa có ảnh';
-  /* truyện bị khoá tải: thẻ là link thật tới folder, để iPhone mở được app Drive */
-  if(o.locked&&!o.dirs&&c.isConnected){if(forget(c.dataset.id))return draw();const a=driveLink(c.dataset.id,{className:'card'},...c.childNodes);s.textContent='Mở trong Drive'+(o.n?' · '+o.n+' trang':'');io.unobserve(c);c.replaceWith(a)}}
+  const s=c.querySelector('small');if(!s.dataset.p)s.textContent=o.dirs?o.dirs+' chương':o.n?o.n+' trang':'Chưa có ảnh'}
 /* tiến độ của một truyện: của chính nó hoặc chương đọc gần nhất trong nó */
 const prog=id=>P[id]||Object.values(P).filter(p=>p.up===id).sort((a,b)=>b.t-a.t)[0];
 function draw(){
@@ -257,7 +252,7 @@ async function openBook(x,up){
 const vert=()=>S.mode==='v';
 function layout(){
   B.state.forEach(s=>{if(s.url)URL.revokeObjectURL(s.url)});B.state=B.imgs.map(()=>({}));
-  $('rd').classList.toggle('locked',B.locked);if(B.locked){forget(B.id);const id=B.id;$('num').textContent='';$('rd').classList.remove('quiet');pages.className='';return pages.replaceChildren(el('div',{className:'only'},el('p',{textContent:'Chủ folder đã tắt quyền tải, nên truyện này chỉ xem được trong Google Drive.'}),driveLink(id,{className:'go',textContent:'Mở trong Google Drive'}),el('button',{textContent:'Về tủ truyện',onclick:closeBook})))}
+  $('rd').classList.toggle('locked',B.locked);if(B.locked){pages.className='k';pages.dir=$('seek').dir='ltr';$('seek').max=B.imgs.length;B.shown=-1;B.fr=new Map;pages.replaceChildren();$('rd').classList.remove('quiet');return go(cur)}
   pages.className=vert()?'v':'h';pages.dir=S.mode==='rtl'?'rtl':'ltr';$('seek').dir=pages.dir;$('mode').value=S.mode;
   const ps=B.imgs.map((f,i)=>{const d=el('div',{className:'pg'},el('span',{className:'w',textContent:'Trang '+(i+1)}));if(dims[f.id])d.style.aspectRatio=vert()?dims[f.id]:'';B.state[i].el=d;return d});
   pages.replaceChildren(...ps,endBox());$('seek').max=B.imgs.length;go(cur);hud();near();
@@ -267,10 +262,21 @@ function endBox(){
   if(B.next){const n=B.next,u=B.up;box.append(el('button',{className:'go',textContent:'Đọc tiếp: '+n.title,onclick:()=>openBook(n,u)}))}
   box.append(el('button',{textContent:'Về tủ truyện',onclick:closeBook}),el('button',{textContent:'Đọc lại từ đầu',onclick:()=>go(0)}));
   return el('div',{className:'pg end'},box)}
-function go(i,smooth){i=Math.max(0,Math.min(i,B.imgs.length));if(B.locked)return;const e=pages.children[i];
+/* truyện bị chủ file tắt quyền tải: xem từng trang bằng trình xem nhúng chính thức của Google Drive */
+function goLocked(i){
+  if(i===B.shown)return;B.shown=i;$('prev').disabled=i===0;$('next').disabled=i>=B.imgs.length;
+  pages.querySelector('.end')?.remove();B.fr.forEach(f=>f.classList.remove('on'));
+  if(i>=B.imgs.length)return pages.append(endBox());
+  cur=i;hud();const u='https://drive.google.com/file/d/'+encodeURIComponent(B.imgs[i].id);$('indrive').href=u+'/view';
+  /* mở sẵn 3 trang sau và giữ 1 trang trước; trang đang xem luôn tải trước tiên. Không di chuyển iframe trong DOM vì sẽ bị tải lại */
+  const b=B;for(const[k,f]of b.fr)if(k<i-1||k>i+3){f.remove();b.fr.delete(k)}
+  const open=k=>{let f=b.fr.get(k);if(!f){f=el('iframe',{title:'Trang '+(k+1),src:'https://drive.google.com/file/d/'+encodeURIComponent(b.imgs[k].id)+'/preview'});f.onload=()=>{f.ready=1;ahead()};b.fr.set(k,f);pages.append(f)}return f};
+  const ahead=()=>{if(B!==b||b.shown>=b.imgs.length||!b.fr.get(b.shown)?.ready)return;for(let k=b.shown+1;k<=b.shown+3&&k<b.imgs.length;k++){const f=b.fr.get(k);if(!f){open(k);return}if(!f.ready)return}};
+  open(i).classList.add('on');ahead();clearTimeout(tm);tm=setTimeout(save,700)}
+function go(i,smooth){i=Math.max(0,Math.min(i,B.imgs.length));if(B.locked)return goLocked(i);const e=pages.children[i];
   if(vert())pages.scrollTop=e.offsetTop;else pages.scrollTo({left:(S.mode==='rtl'?-1:1)*i*pages.clientWidth,behavior:smooth&&!matchMedia('(prefers-reduced-motion:reduce)').matches?'smooth':'instant'})}
 const hud=()=>{$('num').textContent=cur+1+' / '+B.imgs.length;$('seek').value=cur+1};
-function save(){if(!B||B.locked)return;const b=B;P[b.id]={id:b.id,title:b.title,i:cur,n:b.imgs.length,t:Date.now(),root:S.root,up:b.up?.id||'',upTitle:b.up?.title||''};local()}
+function save(){if(!B)return;const b=B;P[b.id]={id:b.id,title:b.title,i:cur,n:b.imgs.length,t:Date.now(),root:S.root,up:b.up?.id||'',upTitle:b.up?.title||''};local()}
 /* giữ ảnh quanh trang đang đọc, bỏ ảnh ở xa cho nhẹ máy */
 function near(){const b=B;if(!b||b.locked)return;b.state.forEach((s,i)=>{const d=i-cur;if(d>=-3&&d<=6)load(b,i);else if(s.url&&(d<-8||d>12)){URL.revokeObjectURL(s.url);s.url='';s.el.replaceChildren(el('span',{className:'w',textContent:'Trang '+(i+1)}))}})}
 function load(b,i){const s=b.state[i],f=b.imgs[i];if(s.url||s.busy||s.err)return;s.busy=1;
@@ -290,9 +296,10 @@ function shut(){if($('rd').hidden)return;clearTimeout(tm);if(B){save();B.state.f
 function closeBook(){if(location.hash==='#doc')history.replaceState(null,'','#');shut()}
 addEventListener('hashchange',()=>{if(location.hash!=='#doc')shut()});
 addEventListener('pagehide',()=>B&&save());document.addEventListener('visibilitychange',()=>document.hidden&&B&&save());
-$('back').onclick=closeBook;$('seek').oninput=e=>B&&go(e.target.value-1);
+$('back').onclick=closeBook;let sk;$('seek').oninput=e=>{if(!B)return;const i=e.target.value-1;if(!B.locked)return go(i);clearTimeout(sk);sk=setTimeout(()=>B?.locked&&go(i),300)};
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 $('mode').onchange=e=>{S.mode=e.target.value;saveS();if(B)layout()};
-const step=d=>{if(!B)return;if(B.locked)return;if(vert())pages.scrollBy({top:d*pages.clientHeight*.85,behavior:'smooth'});else go(Math.round(Math.abs(pages.scrollLeft)/pages.clientWidth)+d,true)};
+const step=d=>{if(!B)return;if(B.locked)return go(B.shown+d);if(vert())pages.scrollBy({top:d*pages.clientHeight*.85,behavior:'smooth'});else go(Math.round(Math.abs(pages.scrollLeft)/pages.clientWidth)+d,true)};
 addEventListener('keydown',e=>{if($('rd').hidden||/INPUT|SELECT/.test(e.target.tagName))return;const r=S.mode==='rtl'?-1:1;
   const f={ArrowRight:()=>step(r),ArrowLeft:()=>step(-r),ArrowDown:()=>step(1),ArrowUp:()=>step(-1),Escape:()=>zoomed?unzoom():closeBook()}[e.key]||(e.key===' '&&e.target.tagName!=='BUTTON'?()=>step(e.shiftKey?-1:1):null);if(f){e.preventDefault();f()}});
 
