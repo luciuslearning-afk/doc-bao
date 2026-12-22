@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<title>Tủ manga</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob:; connect-src https://www.googleapis.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Tủ manga">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600&family=Dela+Gothic+One&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7c6bb,#2a1420);--ink:light-dark(#1d1030,#fbe3dc);--soft:light-dark(#fbe0d8,#3d2030);--hot:light-dark(#c4123a,#ff6b81);--onhot:light-dark(#fff,#2a1420);--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Dela Gothic One","Be Vietnam Pro",sans-serif;font-weight:400;line-height:1.15;margin:0;overflow-wrap:anywhere}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:4px;padding:0 16px;background:var(--soft);cursor:pointer}
+button.go{background:var(--hot);color:var(--onhot);font-weight:600}
+input,select{min-height:44px;border:2px solid var(--ink);border-radius:4px;background:var(--soft);padding:0 12px;width:100%}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+main{max-width:1240px;margin:auto;padding:calc(18px + var(--t)) max(16px,env(safe-area-inset-right,0px)) calc(40px + var(--b)) max(16px,env(safe-area-inset-left,0px))}
+.top{display:flex;gap:8px;align-items:center;margin-bottom:16px}.top h1{flex:1;font-size:32px}
+#setup,#auth{max-width:620px}#setup form,#auth form{display:grid;gap:12px;margin-top:20px}
+.burst{height:34vh;min-height:190px;border:4px solid var(--ink);margin-bottom:22px;display:grid;place-items:center;background:radial-gradient(closest-side,var(--soft) 55%,transparent 56%),repeating-conic-gradient(var(--ink) 0 1.6deg,var(--soft) 1.8deg 6deg)}
+.burst h1{font-size:clamp(34px,10vw,52px);transform:rotate(-4deg);text-align:center}
+#msg{margin:0 0 16px;padding:12px 14px;background:var(--soft);border:2px solid var(--ink);border-radius:4px}#msg p{margin:0 0 8px}#msg p:last-of-type:last-child{margin:0}
+</style>
+<main>
+<section id="auth" hidden>
+ <div class="burst"><h1>Tủ manga</h1></div>
+ <p>Đăng nhập Google để app đọc truyện trong Drive của bạn. App chỉ có quyền xem, không sửa hay xoá được gì.</p>
+ <form id="aform"><div id="cidbox"><label for="cid">Google OAuth Client ID (chỉ nhập một lần)</label><input id="cid" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="…apps.googleusercontent.com"></div><button class="go">Đăng nhập Google</button></form>
+ <p id="autherr" role="alert"></p>
+</section>
+<section id="setup" hidden>
+ <div class="burst"><h1>Tủ manga</h1></div>
+ <p>Dán link folder Google Drive chứa truyện. Mỗi truyện là một folder con, bên trong là các trang 001.jpg, 002.jpg…</p>
+ <form id="form"><label for="link">Link folder</label><input id="link" autocomplete="off" inputmode="url" placeholder="https://drive.google.com/drive/folders/…"><button class="go">Mở tủ truyện</button><button type="button" id="cancel" hidden>Quay lại</button><button type="button" id="switch">Đổi tài khoản Google</button></form>
+ <p id="formerr" role="alert"></p>
+</section>
+<section id="lib" hidden>
+ <div class="top"><h1 id="name">Tủ manga</h1><button id="reload">Làm mới</button><button id="change">Đổi link</button></div>
+ <div id="msg" role="status" hidden></div>
+<style>
+#cont{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);width:100%;min-height:210px;padding:0;margin-bottom:22px;border:4px solid var(--ink);border-radius:0;text-align:left;overflow:hidden;background:repeating-conic-gradient(from 0deg at 0 50%,var(--soft) 0 3deg,var(--bg) 3.4deg 6deg)}
+#cont .pic{background:var(--ink);height:clamp(210px,34vh,340px)}#cont img{width:100%;height:100%;object-fit:cover;display:block}
+#cont .txt{align-self:end;margin:12px;padding:12px;background:var(--soft)}#cont h2{font-size:clamp(20px,5vw,34px);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#cont b{display:block;margin-top:6px;color:var(--hot)}
+.tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:18px}.tools select{width:auto}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(140px,44%),1fr));gap:20px 12px}
+.card{display:block;padding:0;background:none;text-align:left;border-radius:0;align-self:start}
+.card .pic{display:block;aspect-ratio:2/3;background:var(--soft);border:3px solid var(--ink);overflow:hidden}
+.card img{width:100%;height:100%;object-fit:cover;display:block}
+.card strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:8px;line-height:1.3;font-weight:600;overflow-wrap:anywhere}.card small{font-size:14px}
+.bar{display:block;height:6px;background:var(--soft)}.bar i{display:block;height:100%;background:var(--hot)}
+</style>
+ <button id="cont" hidden><span class="pic"></span><span class="txt"><h2></h2><b></b></span></button>
+ <button id="up" hidden>← Tất cả truyện</button>
+ <div class="tools"><input id="q" type="search" placeholder="Tìm truyện" aria-label="Tìm truyện"><select id="sort" aria-label="Sắp xếp"><option value="name">Theo tên</option><option value="recent">Mới đọc</option></select></div>
+ <div id="grid"></div>
+</section>
+</main>
+<style>
+#rd{position:fixed;inset:0;background:#0c0a0d;color:#f4eef0;z-index:5;color-scheme:dark;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#pages{position:absolute;inset:0;overflow:auto;overflow-anchor:none;touch-action:pan-x pan-y;overscroll-behavior:contain}
+.pg{position:relative;display:grid;place-items:center;margin:auto}
+.pg img{display:block;width:100%;height:100%;object-fit:contain;-webkit-user-drag:none;pointer-events:none}
+.v .pg{width:min(100%,900px);aspect-ratio:2/3}
+.h{display:flex;overflow-y:hidden!important;scroll-snap-type:x mandatory;scrollbar-width:none}.h .pg{flex:0 0 100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always}
+.pg .w{position:absolute;padding:16px;text-align:center;color:#c9bcc2;display:grid;gap:10px;justify-items:center}
+.v .end{aspect-ratio:auto;padding:60px 16px 120px}.end div{display:grid;gap:12px;justify-items:center;text-align:center}
+#rd button,#rd select{background:#2b2229;color:#f4eef0;border-color:#6d5a65}#rd button.go{background:#ff6b81;color:#1d0b12}
+#rd .hud{position:absolute;left:0;right:0;background:#0c0a0dee;padding:8px 12px;display:flex;gap:8px;align-items:center;transition:transform .2s;z-index:3}
+#hd{top:0;padding-top:calc(8px + var(--t))!important}#hd span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#hd select{width:auto}
+#ft{bottom:0;padding-bottom:calc(8px + var(--b))!important}#ft input{flex:1;padding:0;border:0;background:none;accent-color:#ff6b81}#num{font-variant-numeric:tabular-nums;min-width:68px;text-align:center}
+.quiet #hd{transform:translateY(-105%)}.quiet #ft{transform:translateY(105%)}.quiet .hud{visibility:hidden;transition:transform .2s,visibility 0s .2s!important}
+#zoom{position:absolute;inset:0;background:#0c0a0d;z-index:2;touch-action:none;overflow:hidden}#zoom img{width:100%;height:100%;object-fit:contain;transform-origin:0 0;-webkit-user-drag:none}
+</style>
+<div id="rd" hidden role="dialog" aria-label="Trình đọc">
+ <div id="pages" tabindex="0"></div>
+ <div id="zoom" hidden><img alt="Trang phóng to"></div>
+ <div class="hud" id="hd"><button id="back">← Tủ</button><span id="ttl"></span><select id="mode" aria-label="Kiểu đọc"><option value="v">Cuộn dọc</option><option value="rtl">Phải → trái</option><option value="ltr">Trái → phải</option></select></div>
+ <div class="hud" id="ft"><input type="range" id="seek" min="1" value="1" aria-label="Chọn trang"><span id="num"></span></div>
+</div>
+<script>
+{
+/* Client ID của Google Cloud (không phải bí mật). Để trống thì app hỏi ở lần đăng nhập đầu. */
+const CLIENT_ID='';
+const $=i=>document.getElementById(i),FOLDER='application/vnd.google-apps.folder';
+const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
+const byName=(a,b)=>a.title.localeCompare(b.title,'vi',{numeric:true,sensitivity:'base'});
+const plain=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();
+
+/* ---- lưu trạng thái trên máy này ---- */
+let S={root:'',rootName:'',mode:'v',sort:'name',t:0},P={};
+try{S={...S,...JSON.parse(localStorage.mg_s||'{}')};P=JSON.parse(localStorage.mg_p||'{}')}catch{}
+const local=()=>{try{localStorage.mg_s=JSON.stringify(S);localStorage.mg_p=JSON.stringify(P)}catch{}};
+const saveS=()=>{S.t=Date.now();local()};
+/* ---- bộ nhớ đệm ảnh trong trình duyệt ---- */
+const idb=new Promise(r=>{try{const q=indexedDB.open('tu-manga',1);q.onupgradeneeded=()=>q.result.createObjectStore('c').createIndex('t','t');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch{r(null)}});
+const cget=async k=>{const d=await idb;if(!d)return null;return new Promise(r=>{try{const q=d.transaction('c').objectStore('c').get(k);q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)}catch{r(null)}})};
+let puts=0;
+const cput=async(k,v)=>{const d=await idb;if(!d)return;try{const s=d.transaction('c','readwrite').objectStore('c');s.put({...v,t:Date.now()},k);
+  if(k.startsWith('i:')&&++puts%20===0){const n=s.count(IDBKeyRange.bound('i:','i;'));n.onsuccess=()=>{let over=n.result-300;if(over>0)s.index('t').openCursor().onsuccess=e=>{const c=e.target.result;if(!c||over<=0)return;if(String(c.primaryKey).startsWith('i:')){c.delete();over--}c.continue()}}}}catch{}};
+
+/* ---- Google Drive ---- */
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const ls=(k,v)=>{try{if(v===undefined)return localStorage['mg_'+k]||'';if(v===null)delete localStorage['mg_'+k];else localStorage['mg_'+k]=v}catch{}return ''};
+const SCOPE='https://www.googleapis.com/auth/drive.readonly',cid=()=>CLIENT_ID||ls('cid');
+/* đăng nhập bằng chuyển trang (không dùng popup, vì app trên MH chính iPhone hay chặn popup) */
+function login(prompt){
+  const st=crypto.randomUUID();ls('st',st);if(prompt==='none')ls('silent',Date.now()+'');
+  const q=new URLSearchParams({client_id:cid(),redirect_uri:location.origin+location.pathname.replace(/index\.html$/,''),response_type:'token',scope:SCOPE,state:st,prompt});
+  if(prompt==='none'&&ls('hint'))q.set('login_hint',ls('hint'));
+  location.assign('https://accounts.google.com/o/oauth2/v2/auth?'+q)}
+function askLogin(t){shut();$('cidbox').hidden=!!cid();$('autherr').textContent=t||'';show('auth')}
+/* đọc kết quả Google gửi về trong #…; trả về câu báo lỗi nếu có */
+function returned(){
+  const q=new URLSearchParams(location.hash.slice(1));if(location.hash)history.replaceState(null,'',location.pathname);
+  if(!q.has('access_token')&&!q.has('error'))return '';
+  const ok=q.get('state')&&q.get('state')===ls('st');ls('st',null);if(!ok)return 'Lượt đăng nhập không khớp. Hãy đăng nhập lại.';
+  const e=q.get('error');if(e){ls('tok',null);return e==='access_denied'?'Bạn chưa cho phép app đọc Drive.':/_required$/.test(e)?'Phiên Google đã hết hạn. Hãy đăng nhập lại.':'Google báo lỗi: '+e}
+  if(!(q.get('scope')||'').split(' ').includes(SCOPE))return 'Bạn chưa tick quyền xem Google Drive. Đăng nhập lại và tick ô đó.';
+  ls('tok',JSON.stringify({v:q.get('access_token'),x:Date.now()+(+q.get('expires_in')||3600)*1e3}));ls('in','1');return ''}
+const token_=()=>{try{const t=JSON.parse(ls('tok')||'{}');return t.x>Date.now()+3e4?t.v:''}catch{return ''}};
+let leaving=false;
+/* hết phiên: thử gia hạn không cần bấm; vừa thử mà vẫn lỗi thì hiện nút đăng nhập */
+function renew(){
+  if(leaving)return new Promise(()=>{});
+  if(!navigator.onLine)throw{code:'net'};
+  if(B){save();ls('resume',JSON.stringify({id:B.id,title:B.title,up:B.up}))}
+  if(ls('in')&&Date.now()-(+ls('silent')||0)>6e4){leaving=true;login('none');return new Promise(()=>{})}
+  askLogin('Phiên Google đã hết hạn. Hãy đăng nhập lại.');throw{code:'auth'}}
+async function api(path,params){
+  for(let n=0;;n++){
+    const t=token_();if(!t)return renew();
+    let r;try{r=await fetch('https://www.googleapis.com/drive/v3/'+path+'?'+new URLSearchParams(params),{headers:{Authorization:'Bearer '+t}})}
+    catch{if(n<2){await wait(600*(n+1));continue}throw{code:'net'}}
+    if(r.ok)return r;
+    if(r.status===401){if(token_()===t)ls('tok',null);continue}
+    const e=(await r.json().catch(()=>({}))).error||{},why=e.errors?.[0]?.reason||'';
+    const slow=r.status===429||/ateLimitExceeded/.test(why);
+    if((slow||r.status>=500)&&n<4){await wait(700*2**n+Math.random()*500);continue}
+    throw{code:slow?'rate_limited':r.status>=500?'server_unavailable':why==='accessNotConfigured'?'api_off':r.status===404?'not_found':'tool_error',message:e.message}}}
+const why=e=>({auth:'Phiên Google đã hết hạn. Hãy đăng nhập lại.',
+  net:'Không có mạng. Kiểm tra kết nối rồi thử lại.',
+  api_off:'Dự án Google Cloud chưa bật Google Drive API. Bật lên, đợi vài phút rồi thử lại.',
+  not_found:'Không tìm thấy trên Drive, hoặc tài khoản Google này không có quyền xem.',
+  rate_limited:'Drive đang giới hạn tốc độ. Đợi một chút rồi thử lại.',
+  server_unavailable:'Google Drive chưa phản hồi. Thử lại sau ít giây.',
+  tool_error:'Drive từ chối yêu cầu: '+String(e?.message||'').slice(0,160)}[e?.code]||'Không tải được từ Drive. '+String(e?.message||'').slice(0,160));
+const lists={};
+function list(id,fresh){if(lists[id]&&!fresh)return lists[id];
+  const p=(async()=>{if(!fresh){const c=await cget('l:'+id);if(c&&Date.now()-c.t<36e5)return c.v}
+    const m=new Map;let tok;
+    do{const o=await(await api('files',{q:`'${id}' in parents and trashed=false`,fields:'nextPageToken,files(id,name,mimeType,shortcutDetails)',pageSize:1000,supportsAllDrives:true,includeItemsFromAllDrives:true,...(tok&&{pageToken:tok})})).json();
+      (o.files||[]).forEach(x=>{const s=x.shortcutDetails,i=s?.targetId||x.id;m.set(i,{id:i,title:x.name||'',mime:s?.targetMimeType||x.mimeType||''})});tok=o.nextPageToken}while(tok);
+    const all=[...m.values()].sort(byName),v={dirs:all.filter(x=>x.mime===FOLDER),imgs:all.filter(x=>x.mime.startsWith('image/')||/\.(jpe?g|png|webp|gif)$/i.test(x.title))};
+    if(all.length)cput('l:'+id,{v});return v})();
+  lists[id]=p;p.catch(()=>{if(lists[id]===p)delete lists[id]});return p}
+const sniff=u=>u[0]===0xff&&u[1]===0xd8?'image/jpeg':u[0]===0x89&&u[1]===0x50?'image/png':u[0]===0x47&&u[1]===0x49?'image/gif':u[0]===0x52&&u[8]===0x57?'image/webp':'';
+async function fetchImg(f){const c=await cget('i:'+f.id);if(c?.buf)return new Blob([c.buf],{type:c.mime});
+  const u=new Uint8Array(await(await api('files/'+f.id,{alt:'media',supportsAllDrives:true})).arrayBuffer());
+  const mime=sniff(u)||(f.mime.startsWith('image/')?f.mime:'');if(!mime||u.length<50)throw{message:'File này không phải ảnh đọc được.'};
+  cput('i:'+f.id,{buf:u.buffer,mime});return new Blob([u],{type:mime})}
+/* hàng đợi: tối đa 4 lượt tải, trang gần chỗ đang đọc đi trước */
+const Q=[];let run=0;
+const pump=()=>{while(run<4&&Q.length){Q.sort((a,b)=>a.pr()-b.pr());const j=Q.shift();if(j.pr()===Infinity){j.no({skip:1});continue}run++;j.fn().then(j.ok,j.no).finally(()=>{run--;pump()})}};
+const queue=(fn,pr)=>new Promise((ok,no)=>{Q.push({fn,pr,ok,no});pump()});
+
+/* ---- tủ truyện ---- */
+let items=[],parent=null,covers=new Map,gen=0;
+const show=id=>{for(const k of['auth','setup','lib'])$(k).hidden=k!==id};
+function note(t,retry){const m=$('msg');m.hidden=!t;m.replaceChildren();if(!t)return;m.append(el('p',{textContent:t}));if(retry)m.append(el('button',{className:'go',textContent:'Thử lại',onclick:retry}))}
+async function cover(id){
+  if(covers.has(id))return covers.get(id);
+  const p=(async()=>{const c=await cget('c:'+id);if(c?.buf)return{url:URL.createObjectURL(new Blob([c.buf],{type:'image/jpeg'})),n:c.n,dirs:c.dirs};
+    const l=await list(id);let f=l.imgs[0];if(!f&&l.dirs[0])f=(await list(l.dirs[0].id)).imgs[0];
+    const o={url:'',n:l.imgs.length,dirs:l.imgs.length?0:l.dirs.length};if(!f)return o;
+    const b=await fetchImg(f),src=URL.createObjectURL(b),im=new Image;im.src=src;await im.decode();
+    const w=Math.min(420,im.naturalWidth),cv=el('canvas',{width:w,height:Math.round(w*Math.min(im.naturalHeight/im.naturalWidth,1.6))});
+    cv.getContext('2d').drawImage(im,0,0,w,w*im.naturalHeight/im.naturalWidth);URL.revokeObjectURL(src);
+    const t=await new Promise(r=>cv.toBlob(r,'image/jpeg',.82));o.url=URL.createObjectURL(t);cput('c:'+id,{buf:await t.arrayBuffer(),n:o.n,dirs:o.dirs});return o})();
+  covers.set(id,p);p.catch(()=>covers.delete(id));return p}
+const onscreen=new Set;
+const io=new IntersectionObserver(es=>es.forEach(e=>{const c=e.target;if(!e.isIntersecting){onscreen.delete(c);return}onscreen.add(c);if(c.dataset.on)return;c.dataset.on=1;
+  queue(()=>cover(c.dataset.id),()=>!c.isConnected||!$('rd').hidden?Infinity:onscreen.has(c)?1:5).then(o=>fill(c,o)).catch(x=>{delete c.dataset.on;if(!x?.skip)c.querySelector('small').textContent='Chưa tải được bìa'})}),{rootMargin:'300px'});
+function fill(c,o){const pic=c.querySelector('.pic');if(o.url)pic.replaceChildren(el('img',{src:o.url,alt:''}));
+  const s=c.querySelector('small');if(!s.dataset.p)s.textContent=o.dirs?o.dirs+' chương':o.n?o.n+' trang':'Chưa có ảnh'}
+/* tiến độ của một truyện: của chính nó hoặc chương đọc gần nhất trong nó */
+const prog=id=>P[id]||Object.values(P).filter(p=>p.up===id).sort((a,b)=>b.t-a.t)[0];
+function draw(){
+  io.disconnect();onscreen.clear();const q=plain($('q').value.trim());$('sort').value=S.sort;
+  $('up').hidden=!parent;$('name').textContent=parent?parent.title:S.rootName||'Tủ manga';
+  let a=items.filter(x=>plain(x.title).includes(q));if(S.sort==='recent')a=[...a].sort((x,y)=>(prog(y.id)?.t||0)-(prog(x.id)?.t||0)||byName(x,y));
+  $('grid').replaceChildren(...a.map(x=>{const p=prog(x.id),s=el('small',{textContent:p?(p.id===x.id?`Trang ${p.i+1}/${p.n}`:`${p.title}, trang ${p.i+1}`):'\u00a0'});if(p)s.dataset.p=1;
+    const c=el('button',{className:'card',onclick:()=>openItem(x)},el('span',{className:'pic'}));
+    if(p){const b=el('i');b.style.width=(p.i+1)/p.n*100+'%';c.append(el('span',{className:'bar'},b))}
+    c.append(el('strong',{textContent:x.title}),s);c.dataset.id=x.id;io.observe(c);return c}));
+  if(items.length&&!a.length)$('grid').append(el('p',{textContent:'Không có truyện nào khớp.'}));
+  const last=Object.values(P).filter(p=>p.root===S.root).sort((a,b)=>b.t-a.t)[0],k=$('cont');k.hidden=!last||!!parent||!!q;
+  if(last&&!k.hidden){k.querySelector('h2').textContent=last.upTitle?last.upTitle+' – '+last.title:last.title;k.querySelector('b').textContent=`Đọc tiếp trang ${last.i+1}/${last.n}`;
+    k.onclick=()=>openBook(last,last.up?{id:last.up,title:last.upTitle}:null);const g=k.querySelector('.pic');if(g.dataset.id!==last.id){g.dataset.id=last.id;g.replaceChildren();queue(()=>cover(last.id),()=>0).then(o=>{if(o.url&&g.dataset.id===last.id)g.replaceChildren(el('img',{src:o.url,alt:''}))}).catch(()=>{delete g.dataset.id})}}
+}
+async function start(fresh){
+  const g=++gen;parent=null;if(!S.root){show('setup');return}show('lib');items=[];draw();note('Đang mở folder trên Drive…');
+  try{const l=await list(S.root,fresh);if(g!==gen)return;
+    items=[...(l.imgs.length?[{id:S.root,title:S.rootName||'Truyện trong folder này'}]:[]),...l.dirs];
+    note(items.length?'':'Không thấy truyện nào trong folder này. Kiểm tra link và tài khoản Google đang đăng nhập, rồi thử lại.',items.length?null:()=>start(true));draw();
+    if(!S.rootName)api('files/'+S.root,{fields:'name',supportsAllDrives:true}).then(r=>r.json()).then(o=>{const n=o.name;if(n&&g===gen){S.rootName=n;saveS();if(!parent)draw()}}).catch(()=>{});
+  }catch(e){if(g===gen)note(why(e),()=>start(true))}
+}
+async function openItem(x){
+  const g=++gen;note('Đang mở '+x.title+'…');
+  try{const l=await list(x.id);if(g!==gen)return;note('');
+    if(l.imgs.length||x.id===S.root)openBook(x,parent);
+    else if(l.dirs.length){parent=x;items=l.dirs;$('q').value='';draw();scrollTo(0,0)}
+    else note('Folder "'+x.title+'" chưa có ảnh nào.',()=>{delete lists[x.id];openItem(x)});
+  }catch(e){if(g===gen)note(why(e),()=>openItem(x))}
+}
+$('form').onsubmit=e=>{e.preventDefault();const v=$('link').value.trim(),m=v.match(/folders\/([\w-]{10,})/)||v.match(/[?&]id=([\w-]{10,})/)||v.match(/^([\w-]{20,})$/);
+  if(!m){$('formerr').textContent='Link chưa đúng. Link folder có dạng drive.google.com/drive/folders/…';return}
+  $('formerr').textContent='';if(m[1]!==S.root){S.root=m[1];S.rootName=''}saveS();start(true)};
+$('change').onclick=()=>{$('cancel').hidden=false;$('link').value='';show('setup');$('link').focus()};
+$('cancel').onclick=()=>show('lib');
+$('switch').onclick=()=>{for(const k of['tok','in','hint'])ls(k,null);askLogin()};
+$('aform').onsubmit=e=>{e.preventDefault();if(!cid()){const v=$('cid').value.trim();if(!/^[\w-]+\.apps\.googleusercontent\.com$/.test(v)){$('autherr').textContent='Client ID có dạng 1234-abc.apps.googleusercontent.com';return}ls('cid',v)}login('select_account')};
+$('reload').onclick=()=>{for(const k in lists)delete lists[k];covers.clear();const up=parent;if(up){const g=++gen;note('Đang làm mới…');list(up.id,true).then(l=>{if(g!==gen)return;items=l.dirs;note('');draw()},e=>g===gen&&note(why(e),()=>$('reload').click()))}else start(true)};
+$('up').onclick=()=>start();$('q').oninput=draw;$('sort').onchange=e=>{S.sort=e.target.value;saveS();draw()};
+
+/* ---- trình đọc ---- */
+const pages=$('pages');let B=null,cur=0,token=0,tm,zoomed=false;const dims={};
+async function openBook(x,up){
+  const my=++token;B=null;$('rd').hidden=false;$('rd').classList.remove('quiet');document.body.style.overflow='hidden';if(location.hash!=='#doc')location.hash='doc';
+  $('ttl').textContent=x.title;$('num').textContent='';pages.className='';pages.replaceChildren(el('p',{textContent:'Đang mở…',style:'padding:90px 16px;text-align:center'}));
+  try{const l=await list(x.id),sib=up?(await list(up.id)).dirs:[];if(my!==token)return;if(!l.imgs.length)throw{message:'Folder chưa có ảnh nào.'};
+    B={id:x.id,title:x.title,up,imgs:l.imgs,next:sib[sib.findIndex(s=>s.id===x.id)+1]||null,state:l.imgs.map(()=>({}))};
+    const p=P[x.id];cur=p?Math.min(p.i,l.imgs.length-1):0;if(p&&cur===l.imgs.length-1)cur=0;layout();pages.focus({preventScroll:true});
+  }catch(e){if(my===token)pages.replaceChildren(el('p',{textContent:why(e),style:'padding:90px 16px;text-align:center'}),el('p',{style:'text-align:center'},el('button',{className:'go',textContent:'Thử lại',onclick:()=>openBook(x,up)})))}
+}
+const vert=()=>S.mode==='v';
+function layout(){
+  B.state.forEach(s=>{if(s.url)URL.revokeObjectURL(s.url)});B.state=B.imgs.map(()=>({}));
+  pages.className=vert()?'v':'h';pages.dir=S.mode==='rtl'?'rtl':'ltr';$('seek').dir=pages.dir;$('mode').value=S.mode;
+  const ps=B.imgs.map((f,i)=>{const d=el('div',{className:'pg'},el('span',{className:'w',textContent:'Trang '+(i+1)}));if(dims[f.id])d.style.aspectRatio=vert()?dims[f.id]:'';B.state[i].el=d;return d});
+  const box=el('div',{},el('h2',{textContent:B.next?'Hết chương':'Hết truyện'}));box.dir='ltr';
+  if(B.next){const n=B.next,u=B.up;box.append(el('button',{className:'go',textContent:'Đọc tiếp: '+n.title,onclick:()=>openBook(n,u)}))}
+  box.append(el('button',{textContent:'Về tủ truyện',onclick:closeBook}),el('button',{textContent:'Đọc lại từ đầu',onclick:()=>go(0)}));
+  pages.replaceChildren(...ps,el('div',{className:'pg end'},box));$('seek').max=B.imgs.length;go(cur);hud();near();
+}
+function go(i,smooth){i=Math.max(0,Math.min(i,B.imgs.length));const e=pages.children[i];
+  if(vert())pages.scrollTop=e.offsetTop;else pages.scrollTo({left:(S.mode==='rtl'?-1:1)*i*pages.clientWidth,behavior:smooth&&!matchMedia('(prefers-reduced-motion:reduce)').matches?'smooth':'instant'})}
+const hud=()=>{$('num').textContent=cur+1+' / '+B.imgs.length;$('seek').value=cur+1};
+function save(){if(!B)return;const b=B;P[b.id]={id:b.id,title:b.title,i:cur,n:b.imgs.length,t:Date.now(),root:S.root,up:b.up?.id||'',upTitle:b.up?.title||''};local()}
+/* giữ ảnh quanh trang đang đọc, bỏ ảnh ở xa cho nhẹ máy */
+function near(){const b=B;if(!b)return;b.state.forEach((s,i)=>{const d=i-cur;if(d>=-3&&d<=6)load(b,i);else if(s.url&&(d<-8||d>12)){URL.revokeObjectURL(s.url);s.url='';s.el.replaceChildren(el('span',{className:'w',textContent:'Trang '+(i+1)}))}})}
+function load(b,i){const s=b.state[i],f=b.imgs[i];if(s.url||s.busy||s.err)return;s.busy=1;
+  queue(()=>fetchImg(f),()=>{if(B!==b||b.state[i]!==s)return Infinity;const d=i-cur;return d<-4||d>8?Infinity:d<0?-d*2+1:d}).then(async bl=>{
+    const url=URL.createObjectURL(bl),im=el('img',{src:url,alt:'Trang '+(i+1),draggable:false});try{await im.decode()}catch{URL.revokeObjectURL(url);throw{message:'Ảnh bị lỗi hoặc trình duyệt không đọc được.'}}
+    if(B!==b||b.state[i]!==s){URL.revokeObjectURL(url);return}s.url=url;s.busy=0;
+    if(vert()){const h=s.el.offsetHeight,above=s.el.offsetTop+h<=pages.scrollTop+1;s.el.style.aspectRatio=dims[f.id]=im.naturalWidth+'/'+im.naturalHeight;s.el.replaceChildren(im);if(above)pages.scrollTop+=s.el.offsetHeight-h}else{dims[f.id]=im.naturalWidth+'/'+im.naturalHeight;s.el.replaceChildren(im)}
+  }).catch(e=>{s.busy=0;if(e?.skip||B!==b)return;s.err=1;
+    s.el.replaceChildren(el('span',{className:'w'},el('span',{textContent:'Trang '+(i+1)+': '+why(e)}),el('button',{className:'go',textContent:'Tải lại trang này',onclick:()=>{s.err=0;s.el.replaceChildren(el('span',{className:'w',textContent:'Đang tải…'}));load(b,i)}}),el('a',{href:'https://drive.google.com/file/d/'+encodeURIComponent(f.id)+'/view',target:'_blank',rel:'noopener',textContent:'Mở trong Drive',style:'color:#ff9aa9'})))})}
+let raf=0;
+pages.addEventListener('scroll',()=>{if(raf||!B)return;raf=requestAnimationFrame(()=>{raf=0;if(!B)return;let i;
+  if(vert()){const y=pages.scrollTop+pages.clientHeight*.4;let lo=0,hi=B.imgs.length-1;while(lo<hi){const m=lo+hi+1>>1;if(B.state[m].el.offsetTop<=y)lo=m;else hi=m-1}i=lo;if(pages.scrollTop+pages.clientHeight>=pages.scrollHeight-150)i=B.imgs.length-1}
+  else i=Math.min(B.imgs.length-1,Math.round(Math.abs(pages.scrollLeft)/pages.clientWidth));
+  if(i!==cur){cur=i;hud();near();clearTimeout(tm);tm=setTimeout(save,700)}})},{passive:true});
+addEventListener('resize',()=>{if(B&&!zoomed)go(cur)});
+function shut(){if($('rd').hidden)return;clearTimeout(tm);if(B){save();B.state.forEach(s=>s.url&&URL.revokeObjectURL(s.url))}B=null;token++;unzoom();pages.replaceChildren();$('rd').hidden=true;document.body.style.overflow='';note('');draw()}
+function closeBook(){if(location.hash==='#doc')history.replaceState(null,'','#');shut()}
+addEventListener('hashchange',()=>{if(location.hash!=='#doc')shut()});
+addEventListener('pagehide',()=>B&&save());document.addEventListener('visibilitychange',()=>document.hidden&&B&&save());
+$('back').onclick=closeBook;$('seek').oninput=e=>B&&go(e.target.value-1);
+$('mode').onchange=e=>{S.mode=e.target.value;saveS();if(B)layout()};
+const step=d=>{if(!B)return;if(vert())pages.scrollBy({top:d*pages.clientHeight*.85,behavior:'smooth'});else go(Math.round(Math.abs(pages.scrollLeft)/pages.clientWidth)+d,true)};
+addEventListener('keydown',e=>{if($('rd').hidden||/INPUT|SELECT/.test(e.target.tagName))return;const r=S.mode==='rtl'?-1:1;
+  const f={ArrowRight:()=>step(r),ArrowLeft:()=>step(-r),ArrowDown:()=>step(1),ArrowUp:()=>step(-1),Escape:()=>zoomed?unzoom():closeBook()}[e.key]||(e.key===' '&&e.target.tagName!=='BUTTON'?()=>step(e.shiftKey?-1:1):null);if(f){e.preventDefault();f()}});
+
+/* chạm: giữa = hiện/ẩn thanh, hai bên = lật trang; chạm đúp hoặc chụm = phóng to */
+const Z=$('zoom'),zi=Z.firstElementChild;let z={s:1,x:0,y:0},g0=null,tap=0;
+const put=()=>{const w=Z.clientWidth,h=Z.clientHeight;z.x=Math.min(0,Math.max(w-w*z.s,z.x));z.y=Math.min(0,Math.max(h-h*z.s,z.y));zi.style.transform=`translate(${z.x}px,${z.y}px) scale(${z.s})`};
+const scaleAt=(s,x,y)=>{s=Math.max(1,Math.min(6,s));z.x=x-(x-z.x)*s/z.s;z.y=y-(y-z.y)*s/z.s;z.s=s;put()};
+function zoom(){const u=B?.state[cur]?.url;if(!u)return false;zi.src=u;z={s:1,x:0,y:0};Z.hidden=false;zoomed=true;put();$('rd').classList.add('quiet');return true}
+function unzoom(){Z.hidden=true;zoomed=false;zi.removeAttribute('src')}
+$('rd').addEventListener('click',e=>{if(!B||e.target.closest('button,a,.hud,.end div'))return;const x=e.clientX,y=e.clientY;
+  if(tap){clearTimeout(tap);tap=0;if(zoomed)unzoom();else if(zoom())scaleAt(2.2,x,y);return}
+  tap=setTimeout(()=>{tap=0;if(zoomed||!B)return;const f=x/innerWidth;if(!vert()&&(f<.3||f>.7))step((f>.7?1:-1)*(S.mode==='rtl'?-1:1));else $('rd').classList.toggle('quiet')},240)});
+const mid=t=>({x:(t[0].clientX+t[1].clientX)/2,y:(t[0].clientY+t[1].clientY)/2,d:Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY)});
+const RD=$('rd');
+RD.addEventListener('touchstart',e=>{const t=e.touches;if(t.length===2&&(zoomed||zoom())){g0=mid(t);e.preventDefault()}else if(t.length===1&&zoomed)g0={x:t[0].clientX,y:t[0].clientY}},{passive:false});
+RD.addEventListener('touchmove',e=>{if(!zoomed||!g0)return;e.preventDefault();const t=e.touches;
+  if(t.length>1){const m=mid(t);if(g0.d){z.x+=m.x-g0.x;z.y+=m.y-g0.y;scaleAt(z.s*m.d/g0.d,m.x,m.y)}g0=m}else if(!g0.d){z.x+=t[0].clientX-g0.x;z.y+=t[0].clientY-g0.y;g0={x:t[0].clientX,y:t[0].clientY};put()}},{passive:false});
+RD.addEventListener('touchend',e=>{if(!zoomed)return;const t=e.touches;g0=t.length===1?{x:t[0].clientX,y:t[0].clientY}:null;if(!t.length&&z.s<1.08)unzoom()});
+Z.addEventListener('wheel',e=>{e.preventDefault();scaleAt(z.s*Math.exp(-e.deltaY/400),e.clientX,e.clientY)},{passive:false});
+Z.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&e.buttons){z.x+=e.movementX;z.y+=e.movementY;put()}});
+
+function boot(){
+  const err=returned();if(err||!cid()||!ls('in'))return askLogin(err);
+  if(!ls('hint')&&token_())api('about',{fields:'user(emailAddress)'}).then(r=>r.json()).then(o=>o.user?.emailAddress&&ls('hint',o.user.emailAddress)).catch(()=>{});
+  let b;try{b=JSON.parse(ls('resume')||'null')}catch{}ls('resume',null);
+  start();if(b&&S.root)openBook(b,b.up)}
+boot();
+}
+</script>
+</body></html>

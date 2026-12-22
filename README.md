@@ -43,3 +43,16 @@ Trình duyệt không gọi thẳng được API AI (khoá phải giấu, API ch
 - `ai.gio_tom_tat`: các giờ trong ngày (giờ Việt Nam) sẽ tóm tắt lại, mặc định `[8, 12, 15, 18, 21]`.
 
 Trang có `noindex` để không bị Google đưa vào kết quả tìm kiếm; nội dung bài là của các báo, chỉ dùng để đọc cá nhân.
+
+## Tủ manga (`site/manga/`)
+
+Web app đọc truyện từ một folder Google Drive riêng tư, đăng tại `/doc-bao/manga/`. App gọi thẳng Drive API từ trình duyệt với quyền chỉ xem; tiến độ đọc và ảnh lưu tạm nằm trên máy.
+
+Cần một OAuth Client ID (làm 1 lần tại console.cloud.google.com):
+
+1. Tạo project, bật **Google Drive API**.
+2. **Google Auth Platform**: tạo app loại External, để trạng thái Testing, thêm Gmail của bạn vào **Test users**.
+3. **Clients → Create client → Web application**, thêm **Authorized redirect URI** đúng từng ký tự: `https://luciuslearning-afk.github.io/doc-bao/manga/`
+4. Chép Client ID (không cần Client secret), dán vào app ở lần đăng nhập đầu, hoặc ghi vào `CLIENT_ID` trong `site/manga/index.html`.
+
+Phiên Google dài khoảng 1 giờ; hết phiên app tự gia hạn, không được thì hiện nút đăng nhập.
