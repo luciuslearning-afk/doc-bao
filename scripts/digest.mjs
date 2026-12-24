@@ -8,6 +8,7 @@ import Anthropic from '@anthropic-ai/sdk';
 const ROOT = new URL('../', import.meta.url);
 const CACHE = new URL('cache/digest.json', ROOT);
 const OUT = new URL('site/digest.json', ROOT);
+const HIST = new URL('cache/digest-hist.json', ROOT);   // tin chính đã đăng 3 ngày gần nhất, để không đăng lại tin cũ
 const readJson = async (u, d) => { try { return JSON.parse(await readFile(u, 'utf8')); } catch { return d; } };
 
 const SCHEMA = {
@@ -23,8 +24,10 @@ const SCHEMA = {
           tom_tat: { type: 'string', description: '2-3 câu: chuyện gì, ai, con số chính, vì sao đáng chú ý' },
           chu_de: { type: 'string', description: 'Một trong các chuyên mục được cho' },
           ids: { type: 'array', items: { type: 'string' }, description: 'id của mọi bài nói về chuyện này, mọi báo' },
+          trung: { type: 'string', description: 'Mã tin đã đăng (T1, T2…) nói về cùng sự kiện; chuỗi rỗng nếu chưa đăng' },
+          dien_bien: { type: 'string', description: 'Khi trung khác rỗng: diễn biến mới thật sự so với tin đã đăng; chuỗi rỗng nếu chỉ là báo khác đưa lại' },
         },
-        required: ['tieu_de', 'tom_tat', 'chu_de', 'ids'],
+        required: ['tieu_de', 'tom_tat', 'chu_de', 'ids', 'trung', 'dien_bien'],
         additionalProperties: false,
       },
     },
@@ -40,6 +43,36 @@ function lastSlot(hours, now = Date.now()) {
   let best = -Infinity;
   for (const d of [day0 - 86400e3, day0]) for (const h of hours) { const t = d + h * 3600e3; if (t <= now && t > best) best = t; }
   return best;
+}
+
+// Hai tiêu đề gần như giống nhau (so theo từ): lưới an toàn khi AI quên đánh dấu tin trùng
+const words = t => new Set(String(t).toLowerCase().match(/[\p{L}\p{N}]+/gu) || []);
+export function similar(a, b) {
+  const x = words(a), y = words(b);
+  let n = 0; for (const w of x) if (y.has(w)) n++;
+  return n >= 4 && n / (x.size + y.size - n) >= 0.6;
+}
+
+// Ghép tin AI vừa chọn với tin đã đăng. posted: danh sách đưa cho AI (T1 = posted[0]…), mỗi mục có thể là tin hôm nay (nằm trong kept) hoặc tin ngày trước.
+// - Trùng, không có diễn biến mới (báo khác đưa lại): hôm nay → lặng lẽ thêm nguồn vào tin cũ; ngày trước → bỏ.
+// - Trùng, có diễn biến mới: hôm nay → cập nhật tin cũ tại chỗ; ngày trước → đăng như tin mới.
+export function mergeStories(fresh, posted, kept, now) {
+  const added = [], updated = [], merged = [], dropped = [];
+  const share = (a, b) => (a.refs || []).some(r => b.refs.some(x => x.id === r.id));
+  for (const { trung, dien_bien, ...f } of fresh) {
+    const m = /^T(\d+)$/i.exec(String(trung || '').trim());
+    const byAi = m && posted[m[1] - 1];
+    const old = byAi || posted.find(p => share(p, f)) || posted.find(p => similar(p.title, f.title)) || added.find(p => share(p, f) || similar(p.title, f.title));
+    if (!old) { added.push(f); continue; }
+    const news = byAi ? String(dien_bien || '').trim() : '';
+    const inToday = kept.includes(old) || added.includes(old);
+    if (!inToday) { if (news) added.push(f); else dropped.push([f, old]); continue; }
+    const ids = new Set(old.refs.map(r => r.id));
+    old.refs = [...old.refs, ...f.refs.filter(r => !ids.has(r.id))];
+    if (news) { Object.assign(old, { title: f.title, summary: f.summary, cat: f.cat, updated: now }); updated.push(old); }
+    else merged.push([f, old]);                       // giữ nguyên "updated": tin đã xem không nhảy lên lại
+  }
+  return { added, updated, merged, dropped };
 }
 
 // Khoá dán vào GitHub Secrets hay bị ngắt dòng/dính khoảng trắng (copy từ Telegram): bỏ hết khoảng trắng
@@ -71,7 +104,7 @@ async function callOpenAI(cfg, system, user) {
   const base = (cfg.base_url || 'https://api.openai.com/v1').replace(/\/$/, '');
   const models = [...(cfg.models?.length ? cfg.models : [cfg.model])];
   let extended = false;
-  const shape = 'Chỉ trả về JSON đúng dạng: {"tong_quan": string (1 câu tóm gọn ngày hôm nay), "tin": [{"tieu_de": string (dưới 14 chữ), "tom_tat": string (2-3 câu: chuyện gì, ai, con số chính, vì sao đáng chú ý), "chu_de": string, "ids": [string]}]}. Không viết gì ngoài JSON.';
+  const shape = 'Chỉ trả về JSON đúng dạng: {"tong_quan": string (1 câu tóm gọn ngày hôm nay), "tin": [{"tieu_de": string (dưới 14 chữ), "tom_tat": string (2-3 câu: chuyện gì, ai, con số chính, vì sao đáng chú ý), "chu_de": string, "ids": [string], "trung": string (mã T… của tin đã đăng cùng sự kiện, "" nếu chưa đăng), "dien_bien": string (diễn biến mới thật sự so với tin đã đăng, "" nếu không có)}]}. Không viết gì ngoài JSON.';
   let why = '', waits = 0;
   for (let mi = 0; mi < models.length; mi++) {
     const model = models[mi];
@@ -139,6 +172,9 @@ async function callClaude(cfg, system, user) {
 
 const CAT_ALIAS = { 'Chứng khoán': 'Kinh doanh', 'Thời sự': 'Xã hội', 'Pháp luật': 'Xã hội', 'Sức khỏe': 'Khoa học', 'Thế giới': 'Chính trị' };
 export { lastSlot };
+// Bản gọn của tin đã đăng để nhớ qua ngày
+const slim = s => ({ title: s.title, summary: s.summary, first: s.first, refs: (s.refs || []).map(r => ({ id: r.id })) });
+
 async function main() {
   const cfg = JSON.parse(await readFile(new URL('sources.json', ROOT), 'utf8')).ai || {};
   const news = await readJson(new URL('site/news.json', ROOT), null);
@@ -153,33 +189,44 @@ async function main() {
   if (prev && Date.parse(prev.updated) >= slot && !process.env.FORCE_DIGEST)
     return keepPrev(`Đã tóm tắt sau mốc ${new Date(slot).toISOString()}, dùng lại bản cũ`);
 
-  const since = Date.now() - 24 * 3600e3;
-  const items = news.items.filter(i => i.date && Date.parse(i.date) > since);
-  const byId = new Map(items.map(i => [i.id, i]));
-  const lines = items.map(i => `[${i.id}] ${i.source} · ${i.cats.join('/')} · ${i.title} — ${i.summary.slice(0, 160)}`).join('\n');
-  const n = cfg.so_tin_chinh ?? 10;
-  // Tin chính đã đăng hôm nay (giờ Việt Nam): giữ lại, tin mới đẩy lên trên; sang ngày mới thì xoá
   const vnDay = t => new Date(t + 7 * 3600e3).toISOString().slice(0, 10);
+  const vnTime = t => new Date(Date.parse(t) + 7 * 3600e3).toISOString().replace(/^\d+-(\d+)-(\d+)T(\d+:\d+).*/, '$3 $2/$1');
   const today = vnDay(Date.now());
+  // Tin chính đã đăng hôm nay (giờ Việt Nam): giữ lại, tin mới đẩy lên trên; sang ngày mới thì xoá khỏi trang nhưng vẫn nhớ để không đăng lại
   const kept = (prev?.stories || []).map(s => ({ ...s, first: s.first || prev.updated }))
     .filter(s => vnDay(Date.parse(s.first)) === today)
     .map(s => ({ ...s, cat: CAT_ALIAS[s.cat] || s.cat }));
-  const already = kept.length
-    ? ` Các tin chính ĐÃ ĐĂNG trước đó hôm nay (KHÔNG chọn lại; chỉ chọn lại nếu có diễn biến mới thật quan trọng): ${kept.map(s => '«' + s.title + '»').join('; ')}. ` +
-      `Hãy chọn tối đa ${n} sự kiện MỚI chưa có trong danh sách đó; nếu không đủ tin mới đáng kể thì trả ít hơn, có thể trả danh sách rỗng. tong_quan vẫn tóm gọn cả ngày.`
+  const isKept = h => kept.some(k => k.first === h.first && k.refs[0]?.id === h.refs[0]?.id);
+  const past = [...(await readJson(HIST, [])), ...(prev?.stories || []).map(s => slim({ ...s, first: s.first || prev.updated }))]
+    .filter((h, i, all) => Date.parse(h.first) > Date.now() - 72 * 3600e3 && !isKept(h) && all.findIndex(x => x.first === h.first && x.title === h.title) === i);
+  const posted = [...kept, ...past];
+
+  const since = Date.now() - 24 * 3600e3;
+  const used = new Set(posted.flatMap(s => s.refs.map(r => r.id)));                       // bài đã nằm trong tin đã đăng: khỏi đưa lại cho AI
+  const items = news.items.filter(i => i.date && Date.parse(i.date) > since && !used.has(i.id));
+  const byId = new Map(items.map(i => [i.id, i]));
+  const lines = items.map(i => `[${i.id}] ${vnTime(i.date)} · ${i.source} · ${i.cats.join('/')} · ${i.title} — ${i.summary.slice(0, 160)}`).join('\n');
+  const n = cfg.so_tin_chinh ?? 10;
+  const already = posted.length
+    ? ` Người đọc ĐÃ XEM các tin chính trong mục "TIN ĐÃ ĐĂNG" (mã T1, T2…). Báo khác đưa lại, đưa muộn, viết lại hay phân tích thêm về cùng sự kiện đó KHÔNG phải tin mới: đừng chọn. ` +
+      'Chỉ chọn lại khi có diễn biến mới thật quan trọng (kết quả, quyết định, con số thay đổi hẳn): khi đó ghi mã tin vào "trung" và nói rõ điều mới trong "dien_bien". ' +
+      'So theo sự kiện chứ không theo câu chữ: tiêu đề khác, ngôn ngữ khác, số liệu làm tròn khác vẫn là trùng. ' +
+      `Trước khi chọn mỗi tin, đối chiếu với toàn bộ TIN ĐÃ ĐĂNG; ${prev ? `ưu tiên sự kiện được đưa lần đầu sau ${vnTime(prev.updated)}. ` : ''}` +
+      `Không đủ ${n} tin mới đáng kể thì trả ít hơn, có thể trả danh sách rỗng. tong_quan vẫn tóm gọn cả ngày.`
     : '';
   // Chuyên mục riêng cho tin chính, theo thứ tự ưu tiên của người đọc
   const DCATS = 'Công nghệ (AI, phần mềm, thiết bị, internet, viễn thông), Khoa học (nghiên cứu, y tế, sức khỏe, môi trường, vũ trụ), ' +
     'Kinh doanh (kinh tế, tài chính, chứng khoán, doanh nghiệp, bất động sản), Xã hội (đời sống, giáo dục, pháp luật, giao thông, tai nạn, thời tiết), ' +
     'Chính trị (chính trị trong nước, quốc tế, ngoại giao, quân sự, xung đột), Thể thao, Giải trí';
   const system =
-    'Bạn là biên tập viên tin tức tiếng Việt. Từ danh sách bài báo được cho (mỗi dòng: [id] báo · chuyên mục · tiêu đề — tóm tắt), ' +
+    'Bạn là biên tập viên tin tức tiếng Việt. Từ danh sách bài báo được cho (mỗi dòng: [id] giờ đăng · báo · chuyên mục · tiêu đề — tóm tắt), ' +
     `chọn ${n} sự kiện quan trọng nhất trong ngày đối với người đọc Việt Nam, xếp từ quan trọng nhất. ` +
     'Gộp các bài cùng nói về một sự kiện (kể cả khác báo) vào một mục và liệt kê đủ id của chúng. ' +
     'Ưu tiên tin được nhiều bài/nhiều báo đưa và có tác động lớn; người đọc quan tâm nhất tới Công nghệ, rồi Khoa học, Kinh doanh, Xã hội, Chính trị; tránh tin giải trí vụn vặt trừ khi thật nổi bật. ' +
     'Chỉ dùng thông tin có trong danh sách, không suy đoán thêm. Viết trung tính, rõ ràng, tiếng Việt có dấu; bài tiếng Anh (CNBC, The Verge, Ars Technica…) cũng tóm tắt bằng tiếng Việt. ' +
     `chu_de chọn đúng tên một nhóm trong: ${DCATS}.` + already;
-  const user = `Thời điểm: ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}\n\n${lines}`;
+  const shown = posted.map((s, i) => `T${i + 1} (${vnTime(s.first)}) ${s.title} — ${String(s.summary).slice(0, 140)}`).join('\n');
+  const user = `Thời điểm: ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}\n\n` + (shown ? `TIN ĐÃ ĐĂNG:\n${shown}\n\n` : '') + `BÀI BÁO:\n${lines}`;
 
   if (provider === 'openai') {                       // chẩn đoán khoá mà không in ra khoá
     const raw = process.env.AI_API_KEY, k = apiKey();
@@ -204,26 +251,23 @@ async function main() {
       .sort((a, b) => (b.full || 0) - (a.full || 0) || (b.date || '').localeCompare(a.date || ''));
     return {
       title: String(t.tieu_de), summary: String(t.tom_tat), cat: (c => CAT_ALIAS[c] || c)(String(t.chu_de).replace(/\s*\(.*$/, '').trim()), first: now, updated: now,
+      trung: t.trung, dien_bien: t.dien_bien,
       image: refs.find(r => r.image)?.image || '',
       refs: refs.map(r => ({ id: r.id, source: r.source, title: r.title, link: r.link, date: r.date, full: r.full || 0, summary: r.summary })),
     };
   }).filter(s => s.refs.length);
-  // Tin mới trùng bài với tin chính cũ = diễn biến mới: cập nhật tin cũ tại chỗ, không đăng thêm
-  const added = [];
-  for (const f of fresh) {
-    const old = kept.find(k => k.refs.some(r => f.refs.some(x => x.id === r.id)));
-    if (!old) { added.push(f); continue; }
-    const ids = new Set(old.refs.map(r => r.id));
-    Object.assign(old, { title: f.title, summary: f.summary, cat: f.cat, updated: now, refs: [...old.refs, ...f.refs.filter(r => !ids.has(r.id))] });
-  }
+  const { added, updated, merged, dropped } = mergeStories(fresh, posted, kept, now);
   const digest = {
     updated: now,
     model: r.model,
     overview: String(out.tong_quan || prev?.overview || ''),
     stories: [...added, ...kept].slice(0, 60),
   };
-  console.log(`Thêm ${added.length} tin chính mới, cập nhật ${fresh.length - added.length}, giữ ${kept.length} tin đã đăng hôm nay`);
+  console.log(`Thêm ${added.length} tin chính mới, cập nhật ${updated.length}, gộp ${merged.length} tin trùng, bỏ ${dropped.length} tin cũ, giữ ${kept.length} tin đã đăng hôm nay (đối chiếu ${posted.length} tin đã đăng 3 ngày)`);
+  for (const st of updated) console.log(`  ↻ cập nhật: ${st.title}`);
+  for (const [f, o] of [...merged, ...dropped]) console.log(`  × trùng: ${f.title} = ${o.title}`);
   await writeFile(CACHE, JSON.stringify(digest));
+  await writeFile(HIST, JSON.stringify([...past, ...added.map(slim), ...kept.map(slim)]));
   await writeFile(OUT, JSON.stringify(digest));
   console.log('Tổng quan:', digest.overview);
   for (const st of added) console.log(`  • [${st.cat}] ${st.title} (${[...new Set(st.refs.map(r => r.source))].join(', ')}: ${st.refs.length} bài)\n    ${st.summary}`);
