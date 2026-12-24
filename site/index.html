@@ -339,8 +339,8 @@ function renderList() {
 }
 
 /* ---------- Tin chính (AI) ---------- */
-// Tin chính dạng thẻ: chưa xem lên trước, rồi theo đợt tóm tắt mới nhất, trong đợt theo chuyên mục ưu tiên
-const CAT_ORDER = ['Công nghệ', 'Khoa học', 'Kinh doanh', 'Xã hội', 'Chính trị'];
+// Tin chính dạng thẻ: chưa đọc trước đã đọc, tin mới trước tin cũ, cùng đợt thì theo chuyên mục ưu tiên. Quẹt qua thì thẻ xuống cuối chồng
+const CAT_ORDER = ['Công nghệ', 'Khoa học', 'Kinh doanh', 'Chính trị', 'Xã hội'];
 const CAT_ALIAS = { 'Chứng khoán': 'Kinh doanh', 'Thời sự': 'Xã hội', 'Pháp luật': 'Xã hội', 'Sức khỏe': 'Khoa học', 'Thế giới': 'Chính trị' };
 const catOf = s => CAT_ALIAS[s.cat] || s.cat;
 const catRank = s => { const i = CAT_ORDER.indexOf(catOf(s)); return i < 0 ? CAT_ORDER.length : i; };
@@ -349,11 +349,14 @@ let dgSeen = store.get('dgSeen', {});                     // khoá tin -> lúc x
 const isSeen = s => { const t = dgSeen[storyKey(s)]; return !!t && t >= (s.updated || s.first || ''); };
 function markStorySeen(s) {
   if (!s || isSeen(s)) return;
-  dgSeen[storyKey(s)] = new Date().toISOString();
+  const t = new Date().toISOString(), u = s.updated || s.first || ''; dgSeen[storyKey(s)] = t > u ? t : u;   // đồng hồ máy chạy chậm vẫn tính là đã đọc
   const keys = Object.keys(dgSeen); if (keys.length > 400) keys.sort((a, b) => dgSeen[a] < dgSeen[b] ? -1 : 1).slice(0, keys.length - 400).forEach(k => delete dgSeen[k]);
   store.set('dgSeen', dgSeen);
 }
-let deck = { list: [], i: 0 };
+// deck.list: thẻ trên cùng là list[0]; null = thẻ "đã đọc hết", ngăn giữa phần chưa đọc và đã đọc. deck.past: các thẻ vừa quẹt, để quay lại
+let deck = { list: [], past: [] };
+const newsAt = s => s.updated || s.first || '';           // có diễn biến mới thì tính theo lúc cập nhật
+const byOrder = (a, b) => newsAt(b).localeCompare(newsAt(a)) || catRank(a) - catRank(b) || digest.stories.indexOf(a) - digest.stories.indexOf(b);
 
 function renderDigest() {
   const box = $('#digest');
@@ -366,14 +369,12 @@ function renderDigest() {
   const stories = digest.stories.filter(s => state.src === 'all' || s.refs.some(r => r.source === state.src));
   const keep = deck.list.length && deck.src === state.src && deck.at === digest.updated;   // vẽ lại cùng dữ liệu: giữ vị trí
   if (!keep) {
-    deck.list = stories.map((s, k) => ({ s, k, seen: isSeen(s) }))
-      .sort((a, b) => a.seen - b.seen || (b.s.first || '').localeCompare(a.s.first || '') || catRank(a.s) - catRank(b.s) || a.k - b.k)
-      .map(x => x.s);
-    deck.i = 0; deck.src = state.src; deck.at = digest.updated;
+    const unread = stories.filter(s => !isSeen(s)).sort(byOrder), seen = stories.filter(isSeen).sort(byOrder);
+    deck.list = [...unread, ...(unread.length ? [null] : []), ...seen];
+    deck.past = []; deck.src = state.src; deck.at = digest.updated;
   } else {                                                   // dữ liệu tải lại (cùng bản): đổi sang đối tượng tin mới, nếu không thẻ trỏ vào tin cũ và bấm không mở được
-    const byKey = new Map(stories.map(x => [storyKey(x), x]));
-    deck.list = deck.list.map(x => byKey.get(storyKey(x))).filter(Boolean);
-    deck.i = Math.min(deck.i, deck.list.length);
+    const byKey = new Map(stories.map(x => [storyKey(x), x])), swap = l => l.map(x => x && byKey.get(storyKey(x))).filter(x => x !== undefined);
+    deck.list = swap(deck.list); deck.past = swap(deck.past);
   }
   box.innerHTML = `<div class="digest">
     <div class="dg-head"><h2>Tin chính hôm nay</h2><small>AI tóm tắt · ${esc(ago(digest.updated))}</small></div>
@@ -385,11 +386,11 @@ function renderDigest() {
   bindDeck();
 }
 function cardHtml(s, cls) {
-  if (!s) return `<div class="card done ${cls}"><span class="h">Đã xem hết ${deck.list.length} tin chính</span><span class="dg-note" style="padding:0">Tin mới sẽ có ở lần tóm tắt kế tiếp.</span><button class="dg-again" id="dgAgain">Xem lại từ đầu</button></div>`;
+  if (!s) return `<div class="card done ${cls}"><span class="h">Đã đọc hết tin chính mới</span><span class="dg-note" style="padding:0">Tin mới sẽ có ở lần tóm tắt kế tiếp.</span><button class="dg-again" id="dgAgain">Xem lại tin đã đọc</button></div>`;
   const k = digest.stories.indexOf(s);
   const bySrc = {}; s.refs.forEach(r => bySrc[r.source] = (bySrc[r.source] || 0) + 1);
   return `<div class="card ${cls}" role="button" tabindex="0" data-story="${k}">
-    <span class="top2"><span class="st-cat">${esc(catOf(s))}</span>${isSeen(s) ? '' : '<span class="st-new">Mới</span>'}<span class="st-time">${esc(hhmm(s.first || digest.updated))}</span></span>
+    <span class="top2"><span class="st-cat">${esc(catOf(s))}</span>${isSeen(s) ? '' : '<span class="st-new">Mới</span>'}<span class="st-time">${esc(hhmm(newsAt(s) || digest.updated))}</span></span>
     <span class="h">${esc(s.title)}</span>
     <span class="p">${esc(s.summary)}</span>
     <span class="ft"><span>${Object.entries(bySrc).map(([src, c]) => esc(src) + (c > 1 ? ' (' + c + ')' : '')).join(', ')}</span><span class="ft-r"><button class="dg-sum" type="button" data-sum="${k}"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.8 5.4L19 9l-5.2 1.6L12 16l-1.8-5.4L5 9l5.2-1.6zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z"/></svg>Tóm tắt</button><b>Đọc bài ›</b></span></span>
@@ -397,25 +398,32 @@ function cardHtml(s, cls) {
 }
 function drawDeck() {
   const el = $('#deck'); if (!el) return;
-  const n = deck.list.length, i = deck.i;
-  el.innerHTML = (i + 1 <= n ? cardHtml(deck.list[i + 1], 'back') : '') + cardHtml(deck.list[i], 'front');
+  const l = deck.list, all = l.filter(Boolean), left = all.filter(s => !isSeen(s)).length;
+  if (!l.length) { el.innerHTML = ''; el.style.height = '0'; $('#dgCount').textContent = ''; $('#dgPrev').disabled = $('#dgNext').disabled = true; return; }
+  el.innerHTML = (l.length > 1 ? cardHtml(l[1], 'back') : '') + cardHtml(l[0], 'front');
   const front = el.querySelector('.front'), back = el.querySelector('.back');
   if (back) back.style.height = front.offsetHeight + 'px';
   el.style.height = front.offsetHeight + (back ? 9 : 0) + 'px';
-  $('#dgCount').textContent = i < n ? `${i + 1} / ${n}` : `${n} / ${n}`;
-  $('#dgPrev').disabled = i === 0; $('#dgNext').disabled = i >= n;
+  $('#dgCount').textContent = left ? `${left} chưa đọc / ${all.length}` : `Đã đọc ${all.length} tin`;
+  $('#dgPrev').disabled = !deck.past.length; $('#dgNext').disabled = l.length < 2;
 }
-function stepDeck(dir) {                                   // dir 1: thẻ sau, -1: thẻ trước
-  const n = deck.list.length, to = deck.i + dir;
-  if (to < 0 || to > n) return false;
-  const front = $('#deck .front'); if (!front) return false;
-  if (dir > 0) markStorySeen(deck.list[deck.i]);
+function stepDeck(dir) {                                   // dir 1: quẹt qua (thẻ xuống cuối), -1: lấy lại thẻ vừa quẹt
+  const l = deck.list, front = $('#deck .front');
+  if (!front || deck.busy || (dir > 0 ? l.length < 2 : !deck.past.length)) return false;
   if (dir > 0) {
-    const w = front.offsetWidth;
+    const s = l.shift();
+    deck.past.push(s);
+    if (s) { markStorySeen(s); l.push(s); }                  // thẻ "đã đọc hết" quẹt qua thì bỏ luôn
     front.classList.add('fly');
-    front.style.transform = `translate3d(${-w - 40}px,0,0) rotate(-8deg)`; front.style.opacity = '0';
-    setTimeout(() => { deck.i = to; drawDeck(); }, 230);
-  } else { deck.i = to; drawDeck(); const f = $('#deck .front'); f.style.transform = 'translate3d(-110%,0,0) rotate(-8deg)'; f.offsetWidth; f.classList.add('fly'); f.style.transform = ''; }
+    front.style.transform = `translate3d(${-front.offsetWidth - 40}px,0,0) rotate(-8deg)`; front.style.opacity = '0';
+    deck.busy = true;
+    setTimeout(() => { deck.busy = false; drawDeck(); }, 230);
+  } else {
+    const s = deck.past.pop();
+    if (s) l.splice(l.lastIndexOf(s), 1);
+    l.unshift(s);
+    drawDeck(); const f = $('#deck .front'); f.style.transform = 'translate3d(-110%,0,0) rotate(-8deg)'; f.offsetWidth; f.classList.add('fly'); f.style.transform = '';
+  }
   return true;
 }
 function bindDeck() {
@@ -432,7 +440,7 @@ function bindDeck() {
     if (lock !== 'x') return;
     moved = true; dx = ddx;
     const f = el.querySelector('.front'); f.classList.remove('settle', 'fly');
-    const atEdge = (dx > 0 && deck.i === 0) || (dx < 0 && deck.i >= deck.list.length);
+    const atEdge = dx > 0 ? !deck.past.length : deck.list.length < 2;
     f.style.transform = `translate3d(${atEdge ? dx / 4 : dx}px,0,0) rotate(${(atEdge ? dx / 4 : dx) / 22}deg)`;
   });
   let tapAt = 0;
@@ -447,7 +455,7 @@ function bindDeck() {
     if (lock !== 'x') return;
     const f = el.querySelector('.front');
     if (dx < -70 && stepDeck(1)) return;
-    if (dx > 70 && deck.i > 0) { f.style.transform = ''; stepDeck(-1); return; }
+    if (dx > 70 && deck.past.length) { f.style.transform = ''; stepDeck(-1); return; }
     f.classList.add('settle'); f.style.transform = '';
   };
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
@@ -798,7 +806,7 @@ document.addEventListener('click', e => {
   const d = t.dataset;
   if (d.open || d.also || d.next) R.tried = null;
   if (d.open) return openArticle(d.open);
-  if (t.id === 'dgAgain') { deck.i = 0; drawDeck(); return; }
+  if (t.id === 'dgAgain') { stepDeck(1); return; }
   if (d.sum !== undefined) return sumStory(+d.sum);
   if (d.story !== undefined) { closeHome(); return openStory(+d.story); }
   if (d.also) return openArticle(d.also, R.story, false);
