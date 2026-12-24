@@ -196,6 +196,7 @@ article h1{font:700 calc(var(--rs) + 7px)/1.25 var(--sys);letter-spacing:-.3px;m
 .step{display:flex;align-items:center;gap:6px}
 .step button{width:40px;height:34px;border-radius:10px;border:0;background:var(--card);font-weight:700;font-size:15px}
 .step b{min-width:48px;text-align:center;font-size:14px}
+.upd{height:34px;padding:0 14px;border:0;border-radius:10px;background:var(--card);color:var(--ink);font-weight:700;font-size:14px}
 .pop-note{font-size:12px;color:var(--mute);padding:0 0 8px;font-weight:400}
 </style>
 </head>
@@ -213,7 +214,8 @@ article h1{font:700 calc(var(--rs) + 7px)/1.25 var(--sys);letter-spacing:-.3px;m
     <div class="pop" id="dispPop" role="dialog" aria-label="Hiển thị">
       <div class="pop-row"><span>Giao diện</span><div class="seg" id="themeSeg"><button data-theme="auto">Tự động</button><button data-theme="light">Sáng</button><button data-theme="dark">Tối</button></div></div>
       <div class="pop-row"><span>Cỡ chữ</span><div class="step"><button id="fzDown" aria-label="Chữ nhỏ hơn">A−</button><b id="fzVal">100%</b><button id="fzUp" aria-label="Chữ lớn hơn">A+</button></div></div>
-      <div class="pop-note">Chữ trong bài đọc chỉnh riêng bằng nút A− A+ khi mở bài.</div>
+      <div class="pop-row"><span>Phiên bản <b id="appVer"></b></span><button class="upd" id="btnUpd" type="button">Cập nhật app</button></div>
+      <div class="pop-note">Nút A− A+ trong bài đọc cũng chỉnh chung cỡ chữ này.</div>
     </div>
     <div class="search" id="searchBox"><input id="q" type="search" placeholder="Tìm tin (gõ không dấu cũng được)…" autocomplete="off" enterkeyhint="search"></div>
     <div class="row" id="srcRow"></div>
@@ -891,7 +893,27 @@ const cached = store.get('cache', null);
 digest = store.get('digest', null);
 if (cached?.items) { data = cached; if (!data.cats.includes(state.cat)) state.cat = data.cats[0]; renderAll(); }
 load();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// Tự cập nhật app: có bản mới thì tải lại ngay, trừ khi đang đọc dở (khi đó chờ đóng bài hoặc rời app)
+const VER = 12;                                            // tăng cùng lúc với tên cache trong sw.js
+$('#appVer').textContent = VER;
+if ('serviceWorker' in navigator) {
+  const sw = navigator.serviceWorker, busy = () => R.el.classList.contains('open') || $('#hSheet').classList.contains('on') || $('#dispPop').classList.contains('on') || document.activeElement === $('#q');
+  let had = !!sw.controller, due = false, reg = null;
+  const apply = () => { if (due && (document.hidden || !busy())) { due = false; location.reload(); } };
+  sw.addEventListener('controllerchange', () => { if (had) { due = true; apply(); } had = true; });
+  sw.register('sw.js', { updateViaCache: 'none' }).then(r => { reg = r; }).catch(() => {});
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) reg?.update().catch(() => {}); apply(); });
+  setInterval(apply, 3000);
+}
+$('#btnUpd').addEventListener('click', async () => {
+  $('#btnUpd').textContent = 'Đang tải…';
+  try {
+    await fetch('./', { cache: 'reload' });                // có mạng mới xoá bản cũ
+    for (const r of await navigator.serviceWorker?.getRegistrations() || []) await r.unregister();
+    for (const k of await caches.keys()) if (k.startsWith('docbao-')) await caches.delete(k);
+    location.reload();
+  } catch { $('#btnUpd').textContent = 'Không có mạng'; setTimeout(() => $('#btnUpd').textContent = 'Cập nhật app', 2500); }
+});
 }
 </script>
 </body>

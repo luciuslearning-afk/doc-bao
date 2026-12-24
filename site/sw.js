@@ -1,8 +1,14 @@
 // Giữ app chạy được khi mất mạng. Bài đã mở (a/*.json) được giữ lại để đọc offline.
-const C = 'docbao-v11';
+const C = 'docbao-v12';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
-self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(SHELL))); self.skipWaiting(); });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k))))); self.clients.claim(); });
+self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))))); self.skipWaiting(); });
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  const old = (await caches.keys()).filter(k => k !== C);
+  await Promise.all(old.map(k => caches.delete(k)));
+  await self.clients.claim();
+  // Bản trước v12 chưa biết tự tải lại: tải lại giúp
+  if (old.some(k => +k.replace('docbao-v', '') < 12)) for (const c of await self.clients.matchAll({ type: 'window' })) c.navigate(c.url).catch(() => {});
+})()));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
@@ -14,5 +20,7 @@ self.addEventListener('fetch', e => {
     })));
     return;
   }
-  e.respondWith(fetch(e.request).then(r => { const copy = r.clone(); caches.open(C).then(c => c.put(e.request, copy)); return r; }).catch(() => caches.match(e.request, { ignoreSearch: true })));
+  // Trang chính: luôn hỏi lại máy chủ, không dùng bản trình duyệt giữ tạm (GitHub cho giữ 10 phút)
+  const get = e.request.mode === 'navigate' ? fetch(e.request.url, { cache: 'no-cache' }) : fetch(e.request);
+  e.respondWith(get.then(r => { const copy = r.clone(); caches.open(C).then(c => c.put(e.request, copy)); return r; }).catch(() => caches.match(e.request, { ignoreSearch: true })));
 });
