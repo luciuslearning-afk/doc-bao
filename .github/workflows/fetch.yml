@@ -27,7 +27,7 @@ jobs:
     timeout-minutes: 20
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy2.outputs.page_url || steps.deploy3.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,7 +36,7 @@ jobs:
           cache: npm
       - run: npm ci
       # Giữ bài đã tải và bản tóm tắt giữa các lần chạy
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: cache
           key: news-cache-${{ github.run_id }}
@@ -47,8 +47,26 @@ jobs:
           AI_API_KEY: ${{ secrets.AI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           FORCE_DIGEST: ${{ inputs.force_digest && '1' || '' }}
+      # Lưu ngay, trước khi đưa web lên: bước sau có lỗi thì vẫn giữ được bản tóm tắt
+      - uses: actions/cache/save@v4
+        with:
+          path: cache
+          key: news-cache-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
+      # GitHub đôi khi chưa thấy gói vừa tải lên ("Found 0 artifact"): chờ rồi thử lại, tối đa 3 lần
       - id: deploy
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+      - id: deploy2
+        if: steps.deploy.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - if: steps.deploy2.outcome == 'failure'
+        run: sleep 90
+      - id: deploy3
+        if: steps.deploy2.outcome == 'failure'
         uses: actions/deploy-pages@v4
