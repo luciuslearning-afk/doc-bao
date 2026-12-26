@@ -110,6 +110,23 @@ async function search(env, queries, wiki = [], question = '') {
   return { via: 'wikipedia', results: out };
 }
 
+// Kéo bài: trình duyệt không tải thẳng được trang báo (CORS) nên trạm tải hộ. Chỉ nhận các báo có trong app
+const PAPERS = ['vnexpress.net', 'tuoitre.vn', 'cafef.vn', 'vneconomy.vn', 'cnbc.com', 'theverge.com', 'arstechnica.com', 'techcrunch.com', 'sciencedaily.com'];
+const okPaper = u => { try { const x = new URL(u); return x.protocol === 'https:' && !x.port && PAPERS.some(h => x.hostname === h || x.hostname.endsWith('.' + h)); } catch { return false; } };
+async function pull(link) {
+  let u = String(link);
+  for (let hop = 0; hop < 5; hop++) {
+    if (!okPaper(u)) return { error: 'Trang này không thuộc các báo trong app', status: 400 };
+    const r = await fetch(u, { redirect: 'manual', headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', Accept: 'text/html,*/*' } });
+    if (r.status >= 300 && r.status < 400 && r.headers.get('location')) { u = new URL(r.headers.get('location'), u).href; continue; }
+    if (!r.ok) return { error: `Báo trả về lỗi ${r.status}`, status: 502 };
+    if (!/html/i.test(r.headers.get('content-type') || '')) return { error: 'Trang này không phải bài báo dạng chữ', status: 502 };
+    const html = await r.text();
+    return html.length > 6e6 ? { error: 'Trang quá lớn', status: 502 } : { html, url: u };
+  }
+  return { error: 'Trang chuyển hướng quá nhiều lần', status: 502 };
+}
+
 // Hẹn giờ: nhờ GitHub chạy "Lấy tin & cập nhật web" (cần secret GH_DISPATCH_TOKEN, quyền Actions: Read and write cho repo này)
 const REPO = 'luciuslearning-afk/doc-bao';
 async function dispatch(env) {
@@ -136,8 +153,11 @@ export default {
     if (req.method !== 'POST') return json({ error: 'Chỉ nhận POST' }, 405);
     if (!env.APP_PASS || req.headers.get('X-App-Pass') !== env.APP_PASS) return json({ error: 'Sai mật khẩu' }, 401);
 
-    const { title = '', text = '', question = '', history = [], translate, dispatch: wantDispatch } = await req.json().catch(() => ({}));
+    const { title = '', text = '', question = '', history = [], translate, link, dispatch: wantDispatch } = await req.json().catch(() => ({}));
     if (wantDispatch) return json({ dispatch: await dispatch(env) });   // chạy thử hẹn giờ
+    if (link) {
+      try { const { status = 200, ...o } = await pull(link); return json(o, status); } catch (e) { return json({ error: 'Không tải được trang báo: ' + e.message }, 502); }
+    }
     if (Array.isArray(translate)) {                          // dịch các đoạn của bài tiếng Anh; đoạn nào AI bỏ sót thì trả null
       const parts = translate.slice(0, 60).map(x => String(x).replace(/\[\[\d+\]\]/g, '').replace(/\s+/g, ' ').trim());
       if (!parts.length || parts.join('').length > 9000) return json({ error: 'Đoạn cần dịch trống hoặc quá dài' }, 400);

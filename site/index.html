@@ -133,6 +133,10 @@ article{max-width:680px;margin:0 auto;padding:18px max(18px,env(safe-area-inset-
 .rmeta b{color:var(--red)}
 .trbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-4px 0 14px;padding:8px 8px 8px 12px;border-radius:12px;background:var(--card);color:var(--mute);font-size:calc(13px*var(--z))}
 .trbar button{flex:none;border:0;border-radius:999px;background:var(--redbg);color:var(--red);font-weight:700;padding:7px 12px}
+.pull{margin:18px 0}
+.pull p{margin:0 0 10px;color:var(--mute);font-size:calc(14px*var(--z))}
+.pull .btn{width:100%;background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.pull .btn:disabled{opacity:.6}
 #trBar.stick{position:sticky;top:6px;z-index:3}
 #trBar.stick .trbar{box-shadow:0 2px 10px rgb(0 0 0/.12)}
 #rBody .wait{opacity:.45}
@@ -545,7 +549,7 @@ async function openArticle(id, storyIdx, push = true) {
     if (push) history.pushState({ reader: 1 }, '');
   }
   let a = null;
-  if (meta.full) { try { const r = await fetch('a/' + id + '.json'); if (r.ok) a = await r.json(); } catch {} }
+  a = await getArt(id, meta.full);
   if (R.id !== id) return;
   if (!a && story && R.tried && !R.tried.has(id)) {                    // bài này không có bản đọc: thử bài khác cùng chuyện
     R.tried.add(id);
@@ -568,11 +572,48 @@ async function openArticle(id, storyIdx, push = true) {
     startTranslate(meta);
   } else {
     const sum = meta.summary || '';
-    body.innerHTML = head + `<p class="lead">${esc(sum)}</p><p class="rmeta">Bài này chưa có bản đọc trong app (bài video hoặc mới đăng). Mở bài gốc để xem đầy đủ.</p>` + foot;
-    startTranslate(meta);
+    body.innerHTML = head + `<p class="lead">${esc(sum)}</p><div class="pull"><p id="pullMsg">Bài này chưa được tải sẵn vào app.</p><button class="btn" type="button" data-pull="${esc(id)}">Kéo bài về đọc ngay</button></div>` + foot;
+    R.tr = null;                                             // kéo về xong mới có nút «Dịch toàn bài»
   }
 }
 // Mở tin chính: ưu tiên bài đang có bản đọc trong app (dữ liệu tin hiện tại, không chỉ dữ liệu lúc AI tóm tắt)
+// Nội dung bài: kho trên máy trước (đã lưu, đã kéo về), rồi bản tải sẵn
+const KEO = 'bai-keo', artUrl = id => new URL('a/' + id + '.json', location.href).href;
+async function getArt(id, full) {
+  try { const r = 'caches' in window && await caches.match(artUrl(id)); if (r) return await r.json(); } catch {}
+  if (full) try { const r = await fetch(artUrl(id)); if (r.ok) return await r.json(); } catch {}
+  return null;
+}
+// Kéo bài về: trạm tải trang báo, app tự bóc lấy chữ và ảnh rồi giữ trên máy
+async function pullArt(meta) {
+  const url = data.cfg?.worker, pass = store.get('aiPass', '');
+  if (!url) throw new Error('chưa cài trạm (Cloudflare Worker)');
+  if (!pass) throw Object.assign(new Error('cần mật khẩu trạm'), { pass: 1 });
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Pass': pass }, body: JSON.stringify({ link: meta.link }) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { store.set('aiPass', ''); throw Object.assign(new Error('mật khẩu trạm chưa đúng'), { pass: 1 }); }
+  if (!r.ok || !j.html) throw new Error(j.error || 'HTTP ' + r.status);
+  const [{ extractDoc }] = await Promise.all([import('./bocbai.js'), window.Readability || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'readability.js'; s.onload = ok; s.onerror = () => no(new Error('không tải được bộ đọc bài')); document.head.append(s); })]);
+  const parse = h => new DOMParser().parseFromString(h, 'text/html'), a = extractDoc(parse(j.html), j.url || meta.link, window.Readability, parse);
+  if (!a) throw new Error('trang này không có nội dung chữ (có thể là video hoặc bài phải trả tiền)');
+  const art = { id: meta.id, date: meta.date, ...a };
+  try {
+    const c = await caches.open(KEO); await c.put(artUrl(meta.id), new Response(JSON.stringify(art), { headers: { 'Content-Type': 'application/json' } }));
+    const ks = await c.keys(); for (const k of ks.slice(0, Math.max(0, ks.length - 200))) await c.delete(k);      // bài đã lưu có bản riêng nên không mất
+    if (saved[meta.id]) await keepSaved(meta.id);
+  } catch {}
+  return art;
+}
+async function pullOpen(id) {
+  const meta = byId(id) || digest?.stories?.[R.story]?.refs.find(r => r.id === id), b = $('[data-pull]'), m = $('#pullMsg'); if (!meta || !b) return;
+  b.disabled = true; b.textContent = 'Đang kéo bài về…';
+  try { await pullArt(meta); if (R.id === id) openArticle(id, R.story, false); }
+  catch (e) {
+    if (R.id !== id || !b.isConnected) return;
+    b.disabled = false; b.textContent = 'Thử lại'; m.textContent = 'Chưa kéo được: ' + e.message + '.';
+    if (e.pass) { R.afterPass = () => { closeSheet(); pullOpen(id); }; openSheet(); setMode('sum'); askPass('Nhập mật khẩu trạm AI (APP_PASS bạn đặt trên GitHub). Chỉ cần nhập 1 lần, lưu trên máy này.'); }
+  }
+}
 function openStory(k) {
   const s = digest?.stories?.[k]; if (!s) return;
   markStorySeen(s); R.tried = new Set();
@@ -763,9 +804,10 @@ async function sumHome(key, s, refs, openAttr, retryAttr) {
   if (!pass) return show(`<p>${esc(s.summary || '')}</p><p class="sh-note">Lần đầu dùng: mở một bài, bấm «Tóm tắt» và nhập mật khẩu trạm. Sau đó tóm tắt được ngay từ đây.</p>`);
   show('<p class="loading">AI đang đọc bài…</p>');
   try {
-    let a = null;
-    for (const c of cands) { try { const r = await fetch('a/' + c.id + '.json'); if (r.ok) { a = await r.json(); ref = c; break; } } catch {} }   // bài nào tải được thì dùng
-    if (!a) return show(`<p>${esc(s.summary || '')}</p><p class="sh-note">Bài này chưa có bản đọc trong app nên AI chưa tóm tắt chi tiết được.</p>`);
+    let a = null, why = '';
+    for (const c of cands) if (a = await getArt(c.id, true)) { ref = c; break; }          // bài nào tải được thì dùng
+    if (!a) { const c = refs[0]; try { show('<p class="loading">Đang kéo bài về…</p>'); a = await pullArt(byId(c.id) || c); ref = c; show('<p class="loading">AI đang đọc bài…</p>'); } catch (e) { why = e.message; } }   // chưa tải sẵn: kéo về rồi tóm tắt
+    if (!a) return show(`<p>${esc(s.summary || '')}</p><p class="sh-note">Chưa kéo được bài này về (${esc(why)}) nên AI chưa tóm tắt chi tiết được.</p>`);
     const doc = new DOMParser().parseFromString(a.html || '', 'text/html');
     doc.querySelectorAll('figure,figcaption,script,style').forEach(x => x.remove());
     const text = ((a.lead || '') + '\n' + [...doc.body.querySelectorAll('p,h2,h3,h4,li')].map(x => x.textContent.trim()).filter(Boolean).join('\n')).trim();
@@ -894,9 +936,9 @@ $('#aiOut').addEventListener('click', e => {
 $('#aiOut').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'aiPassIn') $('#aiPassOk').click(); });
 
 // Bài đã lưu nằm ở kho riêng: cập nhật app hay báo gỡ bài cũ cũng không mất
-const LUU = 'bai-da-luu', artUrl = id => new URL('a/' + id + '.json', location.href).href;
+const LUU = 'bai-da-luu';
 async function keepSaved(id) {
-  try { const c = await caches.open(LUU); if (await c.match(artUrl(id))) return; const r = await fetch(artUrl(id)); if (r.ok) await c.put(artUrl(id), r); } catch {}
+  try { const c = await caches.open(LUU); if (await c.match(artUrl(id))) return; const r = await caches.match(artUrl(id)) || await fetch(artUrl(id)); if (r.ok) await c.put(artUrl(id), r); } catch {}
 }
 if ('caches' in window) Object.values(saved).forEach(i => i.full && keepSaved(i.id));
 
@@ -906,7 +948,7 @@ function toggleSave(id, btn) {
   else {
     const it = byId(id); if (!it) return;
     saved[id] = { ...it, savedAt: new Date().toISOString() };
-    if (it.full) keepSaved(id);
+    if (it.full || R.art?.id === id) keepSaved(id);
   }
   store.set('saved', saved);
   btn?.setAttribute('aria-pressed', !!saved[id]);
@@ -919,6 +961,7 @@ document.addEventListener('click', e => {
   const d = t.dataset;
   if (d.open || d.also || d.next) R.tried = null;
   if (d.sumi) return sumItem(d.sumi);
+  if (d.pull) return pullOpen(d.pull);
   if (d.open) { closeHome(); return openArticle(d.open); }
   if (t.id === 'dgAgain') { stepDeck(1); return; }
   if (d.sum !== undefined) return sumStory(+d.sum);
@@ -1006,7 +1049,7 @@ digest = store.get('digest', null);
 if (cached?.items) { data = cached; if (!data.cats.includes(state.cat)) state.cat = data.cats[0]; renderAll(); }
 load();
 // Tự cập nhật app: có bản mới thì tải lại ngay, trừ khi đang đọc dở (khi đó chờ đóng bài hoặc rời app)
-const VER = 15;                                            // tăng cùng lúc với tên cache trong sw.js
+const VER = 16;                                            // tăng cùng lúc với tên cache trong sw.js
 $('#appVer').textContent = VER;
 if ('serviceWorker' in navigator) {
   const sw = navigator.serviceWorker, busy = () => R.el.classList.contains('open') || $('#hSheet').classList.contains('on') || $('#dispPop').classList.contains('on') || document.activeElement === $('#q');

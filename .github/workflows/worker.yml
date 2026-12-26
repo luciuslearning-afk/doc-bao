@@ -101,4 +101,8 @@ jobs:
           jq -n --arg t "$T" '{title:"Thử",text:$t,question:"Lãi suất điều hành có thay đổi không?"}' > /tmp/q.json
           curl -s -X POST -H 'Content-Type: application/json' -H "X-App-Pass: $P" --data @/tmp/q.json $U | jq -c '{tra_loi: (.answer // "" | .[0:120]), model, tim_qua: .via, so_nguon: (.sources // [] | length), error}'
           curl -s -X POST -H 'Content-Type: application/json' -H "X-App-Pass: $P" -d '{"title":"Test","translate":["Apple said on Friday it will <strong>delay</strong> the launch of its new headset until 2027.","Shares fell 3%."]}' $U | jq -c '{dich: .vi, model, error}'
+          # Nút «Kéo bài về»: thử 1 bài của mỗi báo, bóc bằng đúng mã của app
+          npm ci --silent
+          curl -s "https://luciuslearning-afk.github.io/doc-bao/news.json" > /tmp/n.json
+          P="$P" U="$U" node scripts/thu-keo.mjs /tmp/n.json || true
           if [ "$HAS_GH" = "true" ]; then echo "Hẹn giờ -> $(curl -s -X POST -H 'Content-Type: application/json' -H "X-App-Pass: $P" -d '{"dispatch":true}' $U)"; fi

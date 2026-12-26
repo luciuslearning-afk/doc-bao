@@ -1,6 +1,6 @@
 // Giữ app chạy được khi mất mạng. Bài đã mở (a/*.json) được giữ lại để đọc offline.
-const C = 'docbao-v15';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+const C = 'docbao-v16';
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png', 'bocbai.js', 'readability.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))))); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil((async () => {
   const old = (await caches.keys()).filter(k => k !== C);
