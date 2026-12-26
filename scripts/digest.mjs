@@ -85,7 +85,7 @@ export function takeQuota(added, home, intl) {
 }
 
 // Khoá dán vào GitHub Secrets hay bị ngắt dòng/dính khoảng trắng (copy từ Telegram): bỏ hết khoảng trắng
-function apiKey() {
+export function apiKey() {
   const raw = (process.env.AI_API_KEY || '').replace(/\s+/g, '');
   return (raw.match(/mk-[A-Za-z0-9_.-]+/) || [raw])[0];   // bỏ "Bearer", dấu nháy… nếu lỡ dán kèm
 }

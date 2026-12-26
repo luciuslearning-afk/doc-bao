@@ -178,7 +178,7 @@ async function main() {
   await writeFile(new URL('site/news.json', ROOT), JSON.stringify({
     updated: new Date().toISOString(),
     sources: sources.map(s => s.name),
-    cfg: { worker: ai.worker_url || '' },   // trạm Cloudflare Worker cho nút tóm tắt bài
+    cfg: { worker: ai.worker_url || '', intl: sources.filter(s => s.quoc_te).map(s => s.name) },   // trạm Cloudflare Worker cho nút tóm tắt bài
     cats: [...new Set([...chuyen_muc, ...jobs.map(j => j.cat)])].filter(c => jobs.some(j => j.cat === c)),
     items,
   }));

@@ -100,4 +100,5 @@ jobs:
           curl -s -X POST -H 'Content-Type: application/json' -H "X-App-Pass: $P" --data @/tmp/b.json $U | jq -c '{so_y: (.bullets|length), model, error}'
           jq -n --arg t "$T" '{title:"Thử",text:$t,question:"Lãi suất điều hành có thay đổi không?"}' > /tmp/q.json
           curl -s -X POST -H 'Content-Type: application/json' -H "X-App-Pass: $P" --data @/tmp/q.json $U | jq -c '{tra_loi: (.answer // "" | .[0:120]), model, tim_qua: .via, so_nguon: (.sources // [] | length), error}'
+          curl -s -X POST -H 'Content-Type: application/json' -H "X-App-Pass: $P" -d '{"title":"Test","translate":["Apple said on Friday it will <strong>delay</strong> the launch of its new headset until 2027.","Shares fell 3%."]}' $U | jq -c '{dich: .vi, model, error}'
           if [ "$HAS_GH" = "true" ]; then echo "Hẹn giờ -> $(curl -s -X POST -H 'Content-Type: application/json' -H "X-App-Pass: $P" -d '{"dispatch":true}' $U)"; fi
