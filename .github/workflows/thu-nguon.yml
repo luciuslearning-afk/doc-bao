@@ -1,4 +1,4 @@
-name: Thử nguồn tin mới
+name: Thử cách dịch
 on:
   push:
     branches: [thu-nguon-moi]
@@ -7,10 +7,12 @@ permissions:
 jobs:
   thu:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: node scripts/thu-nguon.mjs
+      - run: node scripts/thu-dich.mjs
+        env:
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
