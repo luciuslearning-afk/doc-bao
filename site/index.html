@@ -90,7 +90,11 @@ main{padding-bottom:calc(48px + env(safe-area-inset-bottom))}
 
 /* Dòng tin */
 .group{position:sticky;top:var(--hh,150px);z-index:2;background:var(--bg);font-size:calc(12.5px*var(--z));font-weight:700;color:var(--mute);padding:14px 0 6px;border-bottom:1px solid var(--line)}
-.item{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;width:100%;text-align:start;border:0;background:none;padding:11px 0;border-bottom:1px solid var(--line);align-items:start}
+.item{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;width:100%;text-align:start;border:0;background:none;padding:11px 0;border-bottom:1px solid var(--line);align-items:start;cursor:pointer}
+.op{display:block;width:100%;padding:0;border:0;background:none;text-align:start}
+.it-sum{position:relative;display:flex;align-items:center;gap:4px;margin:-3px 0 -3px auto;height:26px;padding:0 10px 0 8px;border:0;border-radius:999px;background:var(--redbg);color:var(--red);font-weight:700;font-size:calc(12.5px*var(--z));white-space:nowrap}
+.it-sum::after{content:"";position:absolute;inset:-9px -6px}
+.it-sum svg{width:13px;height:13px}
 .pics .item.hasimg{grid-template-columns:minmax(0,1fr) 84px}
 .time{font-variant-numeric:tabular-nums}
 .item.new .src::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-right:5px;vertical-align:1px}
@@ -309,13 +313,14 @@ function filtered() {
 }
 const isNew = i => seenTop && i.date && i.date > seenTop;
 
+const SPARK = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.8 5.4L19 9l-5.2 1.6L12 16l-1.8-5.4L5 9l5.2-1.6zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z"/></svg>';
 function row(i) {
   const st = storyOf.get(i.id);
   const cls = ['item', i.image ? 'hasimg' : '', read.has(i.id) ? 'read' : '', isNew(i) ? 'new' : ''].join(' ');
-  return `<button class="${cls}" data-open="${esc(i.id)}">
-    <span><span class="h">${esc(i.title)}</span><span class="by"><span class="src">${esc(i.source)}</span><span class="time">${esc(state.src === 'saved' ? ago(i.date) : hhmm(i.date))}</span>${st !== undefined ? '<span class="tag">Tin chính</span>' : ''}</span></span>
+  return `<div class="${cls}" data-open="${esc(i.id)}">
+    <span><button class="op" type="button" data-open="${esc(i.id)}"><span class="h">${esc(i.title)}</span></button><span class="by"><span class="src">${esc(i.source)}</span><span class="time">${esc(state.src === 'saved' ? ago(i.date) : hhmm(i.date))}</span>${st !== undefined ? '<span class="tag">Tin chính</span>' : ''}<button class="it-sum" type="button" data-sumi="${esc(i.id)}" aria-label="Tóm tắt bằng AI">${SPARK}Tóm tắt</button></span></span>
     ${i.image ? `<span class="thumb">${state.pics ? `<img src="${esc(i.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>` : ''}
-  </button>`;
+  </div>`;
 }
 
 function renderList() {
@@ -395,7 +400,7 @@ function cardHtml(s, cls) {
     <span class="top2"><span class="st-cat">${esc(catOf(s))}</span>${isSeen(s) ? '' : '<span class="st-new">Mới</span>'}<span class="st-time">${esc(hhmm(newsAt(s) || digest.updated))}</span></span>
     <span class="h">${esc(s.title)}</span>
     <span class="p">${esc(s.summary)}</span>
-    <span class="ft"><span>${Object.entries(bySrc).map(([src, c]) => esc(src) + (c > 1 ? ' (' + c + ')' : '')).join(', ')}</span><span class="ft-r"><button class="dg-sum" type="button" data-sum="${k}"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.8 5.4L19 9l-5.2 1.6L12 16l-1.8-5.4L5 9l5.2-1.6zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z"/></svg>Tóm tắt</button><b>Đọc bài ›</b></span></span>
+    <span class="ft"><span>${Object.entries(bySrc).map(([src, c]) => esc(src) + (c > 1 ? ' (' + c + ')' : '')).join(', ')}</span><span class="ft-r"><button class="dg-sum" type="button" data-sum="${k}">${SPARK}Tóm tắt</button><b>Đọc bài ›</b></span></span>
   </div>`;
 }
 function drawDeck() {
@@ -642,26 +647,35 @@ function saveSum(id, bullets) {
 }
 // Tóm tắt ngay trên thẻ tin chính, không cần mở bài
 function closeHome() { $('#hSheet').classList.remove('on'); $('#hShade').classList.remove('on'); $('#hSheet').setAttribute('aria-hidden', 'true'); }
-async function sumStory(k) {
+function sumStory(k) {
   const s = digest?.stories?.[k]; if (!s) return;
+  markStorySeen(s);
+  return sumHome('s' + k, s, s.refs, `data-story="${k}"`, `data-sum="${k}"`);
+}
+function sumItem(id) {                                       // nút "Tóm tắt" ở từng tin trong danh sách
+  const i = byId(id); if (!i) return;
+  read.add(id); store.set('read', [...read].slice(-2000));
+  document.querySelectorAll('#list .item').forEach(e => { if (e.dataset.open === id) e.classList.add('read'); });
+  return sumHome('i' + id, i, [i], `data-open="${esc(id)}"`, `data-sumi="${esc(id)}"`);
+}
+async function sumHome(key, s, refs, openAttr, retryAttr) {
   const sh = $('#hSheet'), out = $('#hOut');
   sh.classList.add('on'); $('#hShade').classList.add('on'); sh.setAttribute('aria-hidden', 'false');
-  markStorySeen(s);
-  const cands = s.refs.filter(r => byId(r.id)?.full ?? r.full);
-  let ref = cands.find(r => store.get('ai:' + r.id, null)) || cands[0] || s.refs[0];
-  const head = `<div class="h2">${esc(s.title)}</div>`, foot = `<button class="btn" type="button" data-story="${k}">Đọc bài đầy đủ ›</button>`;
-  const show = (html, id) => { if (sh.dataset.k === String(k)) out.innerHTML = head + html + foot; };
-  sh.dataset.k = k;
+  const cands = refs.filter(r => byId(r.id)?.full ?? r.full);
+  let ref = cands.find(r => store.get('ai:' + r.id, null)) || cands[0] || refs[0];
+  const head = `<div class="h2">${esc(s.title)}</div>`, foot = `<button class="btn" type="button" ${openAttr}>Đọc bài đầy đủ ›</button>`;
+  const show = (html, id) => { if (sh.dataset.k === key) out.innerHTML = head + html + foot; };
+  sh.dataset.k = key; out.scrollTop = 0;
   const done = store.get('ai:' + ref.id, null);
   if (done) return show(bulHtml(done));
   const url = data.cfg?.worker, pass = store.get('aiPass', '');
   if (!url) return show('<p>Chưa cài trạm tóm tắt (Cloudflare Worker).</p>');
-  if (!pass) return show(`<p>${esc(s.summary)}</p><p class="sh-note">Lần đầu dùng: mở một bài, bấm «Tóm tắt» và nhập mật khẩu trạm. Sau đó tóm tắt được ngay từ đây.</p>`);
+  if (!pass) return show(`<p>${esc(s.summary || '')}</p><p class="sh-note">Lần đầu dùng: mở một bài, bấm «Tóm tắt» và nhập mật khẩu trạm. Sau đó tóm tắt được ngay từ đây.</p>`);
   show('<p class="loading">AI đang đọc bài…</p>');
   try {
     let a = null;
     for (const c of cands) { try { const r = await fetch('a/' + c.id + '.json'); if (r.ok) { a = await r.json(); ref = c; break; } } catch {} }   // bài nào tải được thì dùng
-    if (!a) return show(`<p>${esc(s.summary)}</p><p class="sh-note">Bài này chưa có bản đọc trong app nên AI chưa tóm tắt chi tiết được.</p>`);
+    if (!a) return show(`<p>${esc(s.summary || '')}</p><p class="sh-note">Bài này chưa có bản đọc trong app nên AI chưa tóm tắt chi tiết được.</p>`);
     const doc = new DOMParser().parseFromString(a.html || '', 'text/html');
     doc.querySelectorAll('figure,figcaption,script,style').forEach(x => x.remove());
     const text = ((a.lead || '') + '\n' + [...doc.body.querySelectorAll('p,h2,h3,h4,li')].map(x => x.textContent.trim()).filter(Boolean).join('\n')).trim();
@@ -671,7 +685,7 @@ async function sumStory(k) {
     if (!r.ok || !j.bullets?.length) throw new Error(j.error || 'HTTP ' + r.status);
     saveSum(ref.id, j.bullets);
     show(bulHtml(j.bullets) + `<p class="sh-note">${esc(j.model || '')}</p>`);
-  } catch (e) { show(`<p>Không tóm tắt được: ${esc(e.message)}</p><button class="btn" type="button" data-sum="${k}">Thử lại</button>`); }
+  } catch (e) { show(`<p>Không tóm tắt được: ${esc(e.message)}</p><button class="btn" type="button" ${retryAttr}>Thử lại</button>`); }
 }
 $('#hClose').addEventListener('click', closeHome);
 $('#hShade').addEventListener('click', closeHome);
@@ -789,13 +803,20 @@ $('#aiOut').addEventListener('click', e => {
 });
 $('#aiOut').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'aiPassIn') $('#aiPassOk').click(); });
 
+// Bài đã lưu nằm ở kho riêng: cập nhật app hay báo gỡ bài cũ cũng không mất
+const LUU = 'bai-da-luu', artUrl = id => new URL('a/' + id + '.json', location.href).href;
+async function keepSaved(id) {
+  try { const c = await caches.open(LUU); if (await c.match(artUrl(id))) return; const r = await fetch(artUrl(id)); if (r.ok) await c.put(artUrl(id), r); } catch {}
+}
+if ('caches' in window) Object.values(saved).forEach(i => i.full && keepSaved(i.id));
+
 function toggleSave(id, btn) {
   if (!id) return;
-  if (saved[id]) delete saved[id];
+  if (saved[id]) { delete saved[id]; if ('caches' in window) caches.open(LUU).then(c => c.delete(artUrl(id))).catch(() => {}); }
   else {
     const it = byId(id); if (!it) return;
     saved[id] = { ...it, savedAt: new Date().toISOString() };
-    if (it.full) fetch('a/' + id + '.json').catch(() => {});   // service worker giữ lại để đọc offline
+    if (it.full) keepSaved(id);
   }
   store.set('saved', saved);
   btn?.setAttribute('aria-pressed', !!saved[id]);
@@ -803,11 +824,12 @@ function toggleSave(id, btn) {
 
 /* ---------- Sự kiện ---------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('button,[data-story]');
+  const t = e.target.closest('button,[data-story],[data-open]');
   if (!t) return;
   const d = t.dataset;
   if (d.open || d.also || d.next) R.tried = null;
-  if (d.open) return openArticle(d.open);
+  if (d.sumi) return sumItem(d.sumi);
+  if (d.open) { closeHome(); return openArticle(d.open); }
   if (t.id === 'dgAgain') { stepDeck(1); return; }
   if (d.sum !== undefined) return sumStory(+d.sum);
   if (d.story !== undefined) { closeHome(); return openStory(+d.story); }
@@ -894,7 +916,7 @@ digest = store.get('digest', null);
 if (cached?.items) { data = cached; if (!data.cats.includes(state.cat)) state.cat = data.cats[0]; renderAll(); }
 load();
 // Tự cập nhật app: có bản mới thì tải lại ngay, trừ khi đang đọc dở (khi đó chờ đóng bài hoặc rời app)
-const VER = 12;                                            // tăng cùng lúc với tên cache trong sw.js
+const VER = 13;                                            // tăng cùng lúc với tên cache trong sw.js
 $('#appVer').textContent = VER;
 if ('serviceWorker' in navigator) {
   const sw = navigator.serviceWorker, busy = () => R.el.classList.contains('open') || $('#hSheet').classList.contains('on') || $('#dispPop').classList.contains('on') || document.activeElement === $('#q');
