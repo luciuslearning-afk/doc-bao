@@ -64,10 +64,11 @@ export function extract(html, url) {
     lead = lead || (r.excerpt || '').trim();
   }
   let out = clean(body, url).replace(/(<br>\s*){2,}/g, '<br>');
+  out = out.replace(/<p>(?:<em>)?When you purchase through links in our articles[\s\S]*?<\/p>/g, '');   // câu quảng cáo cuối bài TechCrunch
   const text = out.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   if (text.length < 200) return null;                        // bài video/ảnh, không có chữ
   // Bỏ đoạn mở đầu nếu trùng sapo
-  if (lead) out = out.replace(new RegExp('^<p>' + esc(lead).slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\\s\\S]*?</p>'), '');
+  if (lead) out = out.replace(new RegExp('^\\s*<(p|h[2-4])>' + esc(lead).slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\\s\\S]*?</\\1>'), m => m.replace(/<[^>]+>/g, '').length > lead.length + 60 ? m : '');   // đoạn dài hơn hẳn sapo thì giữ, khỏi mất chữ
   const og = doc.querySelector('meta[property="og:image"], meta[name="twitter:image"]')?.getAttribute('content') || '';
   return { lead, html: out, words: text.split(' ').length, image: /^https?:/.test(og) ? og : '' };
 }

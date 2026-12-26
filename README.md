@@ -1,6 +1,6 @@
 # Đọc báo
 
-Web app đọc tin VnExpress, Tuổi Trẻ, CafeF, CNBC, The Verge, Ars Technica trên iPhone (Safari → Chia sẻ → **Thêm vào MH chính**).
+Web app đọc tin VnExpress, Tuổi Trẻ, CafeF, VnEconomy, CNBC, The Verge, Ars Technica, TechCrunch, ScienceDaily trên iPhone (Safari → Chia sẻ → **Thêm vào MH chính**).
 
 - **Tin chính hôm nay:** AI tóm tắt các sự kiện lớn trong 24 giờ, gộp bài trùng giữa các báo và dẫn nguồn.
 - **Dòng tin:** xếp theo giờ, đánh dấu tin mới từ lần xem trước, có chế độ gọn hoặc kèm ảnh.

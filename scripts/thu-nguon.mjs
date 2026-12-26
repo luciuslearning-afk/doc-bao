@@ -1,11 +1,11 @@
-import { parseFeed } from './fetch.mjs'; import { extract } from './article.mjs';
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
-const get = async u => { const r = await fetch(u, { headers: { 'User-Agent': UA, Accept: 'text/html,application/xml,*/*' }, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); };
-const F = { sd: ['https://www.sciencedaily.com/rss/top/science.xml', 'https://www.sciencedaily.com/rss/all.xml', 'https://www.sciencedaily.com/rss/top/technology.xml'], tc: ['https://techcrunch.com/feed/'],
-  ve: ['tin-moi', 'tai-chinh', 'chung-khoan', 'kinh-te-so', 'dia-oc', 'thi-truong', 'the-gioi', 'nhip-cau-doanh-nghiep', 'tieu-diem', 'dau-tu', 'kinh-te-the-gioi', 'doanh-nghiep-niem-yet'].map(x => `https://vneconomy.vn/${x}.rss`) };
-const one = async (g, u) => { const o = [`## ${u}`];
-  try { const x = await get(u), it = parseFeed(x); o.push(`${it.length} tin; pubDate gốc: ${(x.match(/<pubDate>(.*?)<\/pubDate>/g) || []).slice(0, 2).join(' ')}; trong 24h: ${it.filter(i => i.date && Date.now() - Date.parse(i.date) < 864e5).length}; 48h: ${it.filter(i => i.date && Date.now() - Date.parse(i.date) < 1728e5).length}`);
-    for (const i of it.slice(0, 3)) o.push(`- ${i.date} | ${i.title} | ${i.link} | ảnh ${!!i.image} | ${i.summary.slice(0, 120)}`);
-    if (/top\/science|techcrunch|tin-moi|tai-chinh/.test(u)) for (const i of it.slice(0, 3)) { try { const h = await get(i.link), a = extract(h, i.link); o.push(a ? `  BÀI ${a.words} chữ, ảnh ${!!a.image}, ${(a.html.match(/<p>/g) || []).length} đoạn\n   lead: ${a.lead.slice(0, 160)}\n   đầu: ${a.html.slice(0, 350)}\n   cuối: ${a.html.slice(-450)}` : '  BÀI: không bóc được, html ' + h.length); } catch (e) { o.push('  BÀI lỗi ' + e.message); } }
-  } catch (e) { o.push('LỖI ' + e.message); } return o.join('\n'); };
-for (const l of await Promise.all(Object.entries(F).flatMap(([g, us]) => us.map(u => one(g, u))))) console.log(l);
+// Bài thử trên nhánh tạm: chạy fetch.mjs thật với 3 nguồn mới rồi soi kết quả
+import { readFile, writeFile } from 'node:fs/promises'; import { execSync } from 'node:child_process';
+const s = JSON.parse(await readFile('sources.json')); s.sources = s.sources.filter(x => ['VnEconomy', 'TechCrunch', 'ScienceDaily'].includes(x.name)); await writeFile('sources.json', JSON.stringify(s));
+console.log(execSync('node scripts/fetch.mjs').toString());
+const n = JSON.parse(await readFile('site/news.json')), now = Date.now(); console.log('mục:', n.cats.join(', '));
+for (const src of n.sources) { const it = n.items.filter(i => i.source === src), r = it.filter(i => now - Date.parse(i.date) < 1728e5), full = r.filter(i => i.full);
+  console.log(`## ${src}: ${it.length} tin, 48h ${r.length}, đọc được trong app ${full.length}, có ảnh ${full.filter(i => i.image).length}, giờ ở tương lai ${it.filter(i => Date.parse(i.date) > now + 6e4).length}, mới nhất ${it[0]?.date}`);
+  console.log('  không đọc được:', r.filter(i => !i.full).map(i => i.link).slice(0, 5).join(' ') || 'không có');
+  let dup = 0, ad = 0, short = 0; for (const i of full) { const a = JSON.parse(await readFile(`site/a/${i.id}.json`)), t = a.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); if (a.lead && t.startsWith(a.lead.slice(0, 40))) dup++; if (/When you purchase through/.test(a.html)) ad++; if (a.words < 120) short++; }
+  console.log(`  lặp mở đầu ${dup}, còn quảng cáo ${ad}, bài quá ngắn ${short}; ảnh mẫu ${[...new Set(full.map(i => i.image))].slice(0, 3).join(' ')}`);
+  const a = full[0] && JSON.parse(await readFile(`site/a/${full[0].id}.json`)); if (a) console.log('  mẫu:', a.lead.slice(0, 100), '||', a.html.slice(0, 260), '…', a.html.slice(-160)); }
