@@ -23,11 +23,12 @@ const SCHEMA = {
           tieu_de: { type: 'string', description: 'Tiêu đề ngắn, trung tính, dưới 14 chữ' },
           tom_tat: { type: 'string', description: '2-3 câu: chuyện gì, ai, con số chính, vì sao đáng chú ý' },
           chu_de: { type: 'string', description: 'Một trong các chuyên mục được cho' },
+          pham_vi: { type: 'string', enum: ['trong_nuoc', 'quoc_te'], description: 'Theo nơi xảy ra sự kiện, không theo tờ báo' },
           ids: { type: 'array', items: { type: 'string' }, description: 'id của mọi bài nói về chuyện này, mọi báo' },
           trung: { type: 'string', description: 'Mã tin đã đăng (T1, T2…) nói về cùng sự kiện; chuỗi rỗng nếu chưa đăng' },
           dien_bien: { type: 'string', description: 'Khi trung khác rỗng: diễn biến mới thật sự so với tin đã đăng; chuỗi rỗng nếu chỉ là báo khác đưa lại' },
         },
-        required: ['tieu_de', 'tom_tat', 'chu_de', 'ids', 'trung', 'dien_bien'],
+        required: ['tieu_de', 'tom_tat', 'chu_de', 'pham_vi', 'ids', 'trung', 'dien_bien'],
         additionalProperties: false,
       },
     },
@@ -75,6 +76,14 @@ export function mergeStories(fresh, posted, kept, now) {
   return { added, updated, merged, dropped };
 }
 
+// Giữ đúng tỷ lệ trong nước / quốc tế mỗi đợt: AI đưa dư vài tin dự phòng (theo thứ tự ưu tiên), cắt bớt sau khi đã loại tin trùng.
+// Tin bị cắt không được ghi nhớ nên đợt sau vẫn có thể được chọn.
+export function takeQuota(added, home, intl) {
+  let h = 0, q = 0;
+  const kept = added.filter(s => s.intl ? q++ < intl : h++ < home);
+  return { kept, cut: added.filter(s => !kept.includes(s)) };
+}
+
 // Khoá dán vào GitHub Secrets hay bị ngắt dòng/dính khoảng trắng (copy từ Telegram): bỏ hết khoảng trắng
 function apiKey() {
   const raw = (process.env.AI_API_KEY || '').replace(/\s+/g, '');
@@ -104,7 +113,7 @@ async function callOpenAI(cfg, system, user) {
   const base = (cfg.base_url || 'https://api.openai.com/v1').replace(/\/$/, '');
   const models = [...(cfg.models?.length ? cfg.models : [cfg.model])];
   let extended = false;
-  const shape = 'Chỉ trả về JSON đúng dạng: {"tong_quan": string (1 câu tóm gọn ngày hôm nay), "tin": [{"tieu_de": string (dưới 14 chữ), "tom_tat": string (2-3 câu: chuyện gì, ai, con số chính, vì sao đáng chú ý), "chu_de": string, "ids": [string], "trung": string (mã T… của tin đã đăng cùng sự kiện, "" nếu chưa đăng), "dien_bien": string (diễn biến mới thật sự so với tin đã đăng, "" nếu không có)}]}. Không viết gì ngoài JSON.';
+  const shape = 'Chỉ trả về JSON đúng dạng: {"tong_quan": string (1 câu tóm gọn ngày hôm nay), "tin": [{"tieu_de": string (dưới 14 chữ), "tom_tat": string (2-3 câu: chuyện gì, ai, con số chính, vì sao đáng chú ý), "chu_de": string, "pham_vi": "trong_nuoc" hoặc "quoc_te", "ids": [string], "trung": string (mã T… của tin đã đăng cùng sự kiện, "" nếu chưa đăng), "dien_bien": string (diễn biến mới thật sự so với tin đã đăng, "" nếu không có)}]}. Không viết gì ngoài JSON.';
   let why = '', waits = 0;
   for (let mi = 0; mi < models.length; mi++) {
     const model = models[mi];
@@ -176,7 +185,8 @@ export { lastSlot };
 const slim = s => ({ title: s.title, summary: s.summary, first: s.first, refs: (s.refs || []).map(r => ({ id: r.id })) });
 
 async function main() {
-  const cfg = JSON.parse(await readFile(new URL('sources.json', ROOT), 'utf8')).ai || {};
+  const conf = JSON.parse(await readFile(new URL('sources.json', ROOT), 'utf8')), cfg = conf.ai || {};
+  const foreign = new Set((conf.sources || []).filter(s => s.quoc_te).map(s => s.name));   // báo nước ngoài
   const news = await readJson(new URL('site/news.json', ROOT), null);
   const prev = await readJson(CACHE, null);
   await mkdir(new URL('cache/', ROOT), { recursive: true });
@@ -205,14 +215,15 @@ async function main() {
   const used = new Set(posted.flatMap(s => s.refs.map(r => r.id)));                       // bài đã nằm trong tin đã đăng: khỏi đưa lại cho AI
   const items = news.items.filter(i => i.date && Date.parse(i.date) > since && !used.has(i.id));
   const byId = new Map(items.map(i => [i.id, i]));
-  const lines = items.map(i => `[${i.id}] ${vnTime(i.date)} · ${i.source} · ${i.cats.join('/')} · ${i.title} — ${i.summary.slice(0, 160)}`).join('\n');
-  const n = cfg.so_tin_chinh ?? 10;
+  const line = i => `[${i.id}] ${vnTime(i.date)} · ${i.source} · ${i.cats.join('/')} · ${i.title} — ${i.summary.slice(0, 160)}`;
+  const lines = 'BÁO VIỆT NAM:\n' + items.filter(i => !foreign.has(i.source)).map(line).join('\n') + '\n\nBÁO QUỐC TẾ:\n' + items.filter(i => foreign.has(i.source)).map(line).join('\n');
+  const nHome = cfg.tin_trong_nuoc ?? 7, nIntl = cfg.tin_quoc_te ?? 3;
   const already = posted.length
     ? ` Người đọc ĐÃ XEM các tin chính trong mục "TIN ĐÃ ĐĂNG" (mã T1, T2…). Báo khác đưa lại, đưa muộn, viết lại hay phân tích thêm về cùng sự kiện đó KHÔNG phải tin mới: đừng chọn. ` +
       'Chỉ chọn lại khi có diễn biến mới thật quan trọng (kết quả, quyết định, con số thay đổi hẳn): khi đó ghi mã tin vào "trung" và nói rõ điều mới trong "dien_bien". ' +
       'So theo sự kiện chứ không theo câu chữ: tiêu đề khác, ngôn ngữ khác, số liệu làm tròn khác vẫn là trùng. ' +
       `Trước khi chọn mỗi tin, đối chiếu với toàn bộ TIN ĐÃ ĐĂNG; ${prev ? `ưu tiên sự kiện được đưa lần đầu sau ${vnTime(prev.updated)}. ` : ''}` +
-      `Không đủ ${n} tin mới đáng kể thì trả ít hơn, có thể trả danh sách rỗng. tong_quan vẫn tóm gọn cả ngày.`
+      `Không đủ tin mới đáng kể thì trả ít hơn, có thể trả danh sách rỗng. tong_quan vẫn tóm gọn cả ngày.`
     : '';
   // Chuyên mục riêng cho tin chính, theo thứ tự ưu tiên của người đọc
   const DCATS = 'Công nghệ (AI, phần mềm, thiết bị, internet, viễn thông), Khoa học (nghiên cứu, y tế, sức khỏe, môi trường, vũ trụ), ' +
@@ -220,9 +231,12 @@ async function main() {
     'Chính trị (chính trị trong nước, quốc tế, ngoại giao, quân sự, xung đột), Thể thao, Giải trí';
   const system =
     'Bạn là biên tập viên tin tức tiếng Việt. Từ danh sách bài báo được cho (mỗi dòng: [id] giờ đăng · báo · chuyên mục · tiêu đề — tóm tắt), ' +
-    `chọn ${n} sự kiện quan trọng nhất trong ngày đối với người đọc Việt Nam, xếp từ quan trọng nhất. ` +
+    `chọn các sự kiện đáng chú ý nhất trong ngày đối với người đọc Việt Nam: tối đa ${nHome + 2} tin trong nước và ${nIntl + 2} tin quốc tế, mỗi nhóm xếp theo thứ tự ưu tiên (chỉ ${nHome} tin trong nước và ${nIntl} tin quốc tế đầu tiên được đăng, phần dư để dự phòng khi trùng). ` +
+    'pham_vi tính theo nơi xảy ra sự kiện, không theo tờ báo: "trong_nuoc" là chuyện ở Việt Nam hoặc liên quan trực tiếp tới Việt Nam; "quoc_te" là chuyện ở nước ngoài, kể cả khi do báo Việt Nam đưa. ' +
+    'Tin quốc tế: ưu tiên CÔNG NGHỆ lên đầu (AI, phần mềm, chip, thiết bị, startup, an ninh mạng), rồi tới Khoa học, sau đó mới tới kinh tế và chính trị thế giới; một sự kiện thế giới thật sự lớn có thể chiếm một chỗ. ' +
+    'Hãy đọc kỹ mục BÁO QUỐC TẾ: tin công nghệ, khoa học ở đó thường chỉ có một báo đưa, vẫn chọn nếu đáng chú ý, không đòi nhiều báo cùng đưa; bỏ bài quảng cáo, giảm giá, đánh giá sản phẩm, bài tổng kết hay ý kiến cá nhân. ' +
     'Gộp các bài cùng nói về một sự kiện (kể cả khác báo) vào một mục và liệt kê đủ id của chúng. ' +
-    'Ưu tiên tin được nhiều bài/nhiều báo đưa và có tác động lớn; người đọc quan tâm nhất tới Công nghệ, rồi Khoa học, Kinh doanh, Xã hội, Chính trị; tránh tin giải trí vụn vặt trừ khi thật nổi bật. ' +
+    'Tin trong nước: ưu tiên tin được nhiều bài/nhiều báo đưa và có tác động lớn; người đọc quan tâm nhất tới Công nghệ, rồi Khoa học, Kinh doanh, Xã hội, Chính trị; tránh tin giải trí vụn vặt trừ khi thật nổi bật. ' +
     'Chỉ dùng thông tin có trong danh sách, không suy đoán thêm. Viết trung tính, rõ ràng, tiếng Việt có dấu; bài tiếng Anh (CNBC, The Verge, Ars Technica, TechCrunch, ScienceDaily…) cũng tóm tắt bằng tiếng Việt. ' +
     `chu_de chọn đúng tên một nhóm trong: ${DCATS}.` + already;
   const shown = posted.map((s, i) => `T${i + 1} (${vnTime(s.first)}) ${s.title} — ${String(s.summary).slice(0, 140)}`).join('\n');
@@ -252,25 +266,28 @@ async function main() {
     return {
       title: String(t.tieu_de), summary: String(t.tom_tat), cat: (c => CAT_ALIAS[c] || c)(String(t.chu_de).replace(/\s*\(.*$/, '').trim()), first: now, updated: now,
       trung: t.trung, dien_bien: t.dien_bien,
+      intl: /quoc|quốc/i.test(t.pham_vi || '') || (!t.pham_vi && refs.length > 0 && refs.every(r => foreign.has(r.source))),
       image: refs.find(r => r.image)?.image || '',
       refs: refs.map(r => ({ id: r.id, source: r.source, title: r.title, link: r.link, date: r.date, full: r.full || 0, summary: r.summary })),
     };
   }).filter(s => s.refs.length);
-  const { added, updated, merged, dropped } = mergeStories(fresh, posted, kept, now);
+  const { added: all, updated, merged, dropped } = mergeStories(fresh, posted, kept, now);
+  const { kept: added, cut } = takeQuota(all, nHome, nIntl);
   const digest = {
     updated: now,
     model: r.model,
     overview: String(out.tong_quan || prev?.overview || ''),
     stories: [...added, ...kept].slice(0, 60),
   };
-  console.log(`Thêm ${added.length} tin chính mới, cập nhật ${updated.length}, gộp ${merged.length} tin trùng, bỏ ${dropped.length} tin cũ, giữ ${kept.length} tin đã đăng hôm nay (đối chiếu ${posted.length} tin đã đăng 3 ngày)`);
+  console.log(`Thêm ${added.length} tin chính mới (trong nước ${added.filter(s => !s.intl).length}, quốc tế ${added.filter(s => s.intl).length}, để dành ${cut.length}), cập nhật ${updated.length}, gộp ${merged.length} tin trùng, bỏ ${dropped.length} tin cũ, giữ ${kept.length} tin đã đăng hôm nay (đối chiếu ${posted.length} tin đã đăng 3 ngày)`);
   for (const st of updated) console.log(`  ↻ cập nhật: ${st.title}`);
+  for (const st of cut) console.log(`  - để dành: ${st.intl ? 'QT' : 'VN'} [${st.cat}] ${st.title}`);
   for (const [f, o] of [...merged, ...dropped]) console.log(`  × trùng: ${f.title} = ${o.title}`);
   await writeFile(CACHE, JSON.stringify(digest));
   await writeFile(HIST, JSON.stringify([...past, ...added.map(slim), ...kept.map(slim)]));
   await writeFile(OUT, JSON.stringify(digest));
   console.log('Tổng quan:', digest.overview);
-  for (const st of added) console.log(`  • [${st.cat}] ${st.title} (${[...new Set(st.refs.map(r => r.source))].join(', ')}: ${st.refs.length} bài)\n    ${st.summary}`);
+  for (const st of added) console.log(`  • ${st.intl ? 'QT' : 'VN'} [${st.cat}] ${st.title} (${[...new Set(st.refs.map(r => r.source))].join(', ')}: ${st.refs.length} bài)\n    ${st.summary}`);
   console.log(`Tóm tắt ${digest.stories.length} tin chính bằng ${r.model}, ${items.length} bài đầu vào, token vào/ra: ${r.inTok}/${r.outTok}`);
 }
 

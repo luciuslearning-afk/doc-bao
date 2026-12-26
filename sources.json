@@ -14,7 +14,7 @@
     "Sức khỏe"
   ],
   "ai": {
-    "_huong_dan": "Tóm tắt tin chính bằng AI. provider 'openai': API chuẩn OpenAI (base_url + models, khoá ở GitHub secret AI_API_KEY). provider 'anthropic': Claude API (model, khoá ở secret ANTHROPIC_API_KEY). models: thử lần lượt, model đầu lỗi thì dùng model sau; nếu gói không có model nào trong danh sách thì tự dùng model gói cho phép. gio_tom_tat: các giờ trong ngày (giờ Việt Nam) sẽ tóm tắt lại.",
+    "_huong_dan": "Tóm tắt tin chính bằng AI. provider 'openai': API chuẩn OpenAI (base_url + models, khoá ở GitHub secret AI_API_KEY). provider 'anthropic': Claude API (model, khoá ở secret ANTHROPIC_API_KEY). models: thử lần lượt, model đầu lỗi thì dùng model sau; nếu gói không có model nào trong danh sách thì tự dùng model gói cho phép. gio_tom_tat: các giờ trong ngày (giờ Việt Nam) sẽ tóm tắt lại. tin_trong_nuoc / tin_quoc_te: số tin mới tối đa mỗi đợt. Nguồn có 'quoc_te': true là báo nước ngoài.",
     "provider": "openai",
     "base_url": "https://aikeygiare.id.vn/v1",
     "models": [
@@ -29,7 +29,8 @@
       18,
       21
     ],
-    "so_tin_chinh": 10,
+    "tin_trong_nuoc": 7,
+    "tin_quoc_te": 3,
     "worker_url": "https://doc-bao-ai.lucius-learning.workers.dev"
   },
   "sources": [
@@ -175,6 +176,7 @@
     },
     {
       "name": "CNBC",
+      "quoc_te": true,
       "feeds": [
         {
           "cat": "Kinh doanh",
@@ -196,6 +198,7 @@
     },
     {
       "name": "The Verge",
+      "quoc_te": true,
       "feeds": [
         {
           "cat": "Công nghệ",
@@ -205,6 +208,7 @@
     },
     {
       "name": "Ars Technica",
+      "quoc_te": true,
       "feeds": [
         {
           "cat": "Công nghệ",
@@ -214,6 +218,7 @@
     },
     {
       "name": "TechCrunch",
+      "quoc_te": true,
       "feeds": [
         {
           "cat": "Công nghệ",
@@ -223,6 +228,7 @@
     },
     {
       "name": "ScienceDaily",
+      "quoc_te": true,
       "feeds": [
         {
           "cat": "Khoa học",
