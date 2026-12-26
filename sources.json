@@ -7,6 +7,7 @@
     "Kinh doanh",
     "Chứng khoán",
     "Công nghệ",
+    "Khoa học",
     "Thể thao",
     "Giải trí",
     "Pháp luật",
@@ -144,6 +145,35 @@
       ]
     },
     {
+      "name": "VnEconomy",
+      "feeds": [
+        {
+          "cat": "Kinh doanh",
+          "url": "https://vneconomy.vn/tieu-diem.rss"
+        },
+        {
+          "cat": "Kinh doanh",
+          "url": "https://vneconomy.vn/tai-chinh.rss"
+        },
+        {
+          "cat": "Kinh doanh",
+          "url": "https://vneconomy.vn/dau-tu.rss"
+        },
+        {
+          "cat": "Kinh doanh",
+          "url": "https://vneconomy.vn/kinh-te-the-gioi.rss"
+        },
+        {
+          "cat": "Chứng khoán",
+          "url": "https://vneconomy.vn/chung-khoan.rss"
+        },
+        {
+          "cat": "Công nghệ",
+          "url": "https://vneconomy.vn/kinh-te-so.rss"
+        }
+      ]
+    },
+    {
       "name": "CNBC",
       "feeds": [
         {
@@ -179,6 +209,24 @@
         {
           "cat": "Công nghệ",
           "url": "https://feeds.arstechnica.com/arstechnica/index"
+        }
+      ]
+    },
+    {
+      "name": "TechCrunch",
+      "feeds": [
+        {
+          "cat": "Công nghệ",
+          "url": "https://techcrunch.com/feed/"
+        }
+      ]
+    },
+    {
+      "name": "ScienceDaily",
+      "feeds": [
+        {
+          "cat": "Khoa học",
+          "url": "https://www.sciencedaily.com/rss/all.xml"
         }
       ]
     }

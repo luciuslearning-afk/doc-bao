@@ -223,7 +223,7 @@ async function main() {
     `chọn ${n} sự kiện quan trọng nhất trong ngày đối với người đọc Việt Nam, xếp từ quan trọng nhất. ` +
     'Gộp các bài cùng nói về một sự kiện (kể cả khác báo) vào một mục và liệt kê đủ id của chúng. ' +
     'Ưu tiên tin được nhiều bài/nhiều báo đưa và có tác động lớn; người đọc quan tâm nhất tới Công nghệ, rồi Khoa học, Kinh doanh, Xã hội, Chính trị; tránh tin giải trí vụn vặt trừ khi thật nổi bật. ' +
-    'Chỉ dùng thông tin có trong danh sách, không suy đoán thêm. Viết trung tính, rõ ràng, tiếng Việt có dấu; bài tiếng Anh (CNBC, The Verge, Ars Technica…) cũng tóm tắt bằng tiếng Việt. ' +
+    'Chỉ dùng thông tin có trong danh sách, không suy đoán thêm. Viết trung tính, rõ ràng, tiếng Việt có dấu; bài tiếng Anh (CNBC, The Verge, Ars Technica, TechCrunch, ScienceDaily…) cũng tóm tắt bằng tiếng Việt. ' +
     `chu_de chọn đúng tên một nhóm trong: ${DCATS}.` + already;
   const shown = posted.map((s, i) => `T${i + 1} (${vnTime(s.first)}) ${s.title} — ${String(s.summary).slice(0, 140)}`).join('\n');
   const user = `Thời điểm: ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}\n\n` + (shown ? `TIN ĐÃ ĐĂNG:\n${shown}\n\n` : '') + `BÀI BÁO:\n${lines}`;
