@@ -122,7 +122,7 @@ main{padding-bottom:calc(48px + env(safe-area-inset-bottom))}
 .rbar .icon{width:40px;height:40px;background:none}
 .rbar .txt{font:600 calc(15px*var(--z))/1 var(--sys)}
 #prog{position:absolute;left:0;bottom:-1px;height:2px;background:var(--red);width:0}
-.rscroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.rscroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;overflow-anchor:none}
 article{max-width:680px;margin:0 auto;padding:18px max(18px,env(safe-area-inset-left)) calc(40px + env(safe-area-inset-bottom))}
 .aibox{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:14px;font:400 var(--rs)/1.5 var(--sys)}
 .aibox b{display:block;font-size:calc(12px*var(--z));color:var(--red)}
@@ -133,6 +133,8 @@ article{max-width:680px;margin:0 auto;padding:18px max(18px,env(safe-area-inset-
 .rmeta b{color:var(--red)}
 .trbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-4px 0 14px;padding:8px 8px 8px 12px;border-radius:12px;background:var(--card);color:var(--mute);font-size:calc(13px*var(--z))}
 .trbar button{flex:none;border:0;border-radius:999px;background:var(--redbg);color:var(--red);font-weight:700;padding:7px 12px}
+#trBar.stick{position:sticky;top:6px;z-index:3}
+#trBar.stick .trbar{box-shadow:0 2px 10px rgb(0 0 0/.12)}
 #rBody .wait{opacity:.45}
 article h1{font:700 calc(var(--rs) + 7px)/1.25 var(--sys);letter-spacing:-.3px;margin:0 0 14px;flex:none}
 .lead{font:600 var(--rs)/1.45 var(--sys);margin:0 0 16px}
@@ -622,7 +624,13 @@ $('#rScroll').addEventListener('scroll', e => {
 }
 
 /* ---------- Dịch bài tiếng Anh (qua Cloudflare Worker) ---------- */
-// Mở bài báo nước ngoài thì dịch luôn, từng phần từ trên xuống; bản dịch giữ trên máy, lần sau hiện ngay
+// Bài không phải tiếng Việt có nút «Dịch toàn bài»: dịch từ chỗ đang đọc trước, xong phần nào hiện phần đó; bản dịch giữ trên máy, lần sau hiện ngay
+const isViet = t => (t.match(/[ăâđêôơưàảãáạằẳẵắặầẩẫấậèẻẽéẹềểễếệìỉĩíịòỏõóọồổỗốộờởỡớợùủũúụừửữứựỳỷỹýỵ]/gi) || []).length > t.length * 0.03;
+// Thay chữ mà không làm nhảy chỗ đang đọc
+function keepPos(T, fn) {
+  const sc = $('#rScroll'), top = sc.getBoundingClientRect().top + 60, a = T.els.find(e => e.getBoundingClientRect().bottom > top), y = a?.getBoundingClientRect().top;
+  fn(); if (a && sc.scrollTop > 0) sc.scrollTop += a.getBoundingClientRect().top - y;
+}
 const DICH = 'ban-dich', trUrl = id => new URL('dich/' + id + '.json', location.href).href;
 const inl = n => [...n.childNodes].map(c => c.nodeType === 3 ? c.textContent : c.nodeType !== 1 ? '' : /^(STRONG|B)$/.test(c.tagName) ? `<strong>${inl(c)}</strong>` : /^(EM|I)$/.test(c.tagName) ? `<em>${inl(c)}</em>` : c.tagName === 'BR' ? ' ' : inl(c)).join('');
 const viHtml = t => esc(t).replace(/&lt;(\/?)(strong|em)&gt;/g, '<$1$2>');
@@ -636,31 +644,37 @@ async function trSave(id, vi) {
 }
 function trShow(T, vi) {                                     // vi = false: bản gốc
   T.on = vi;
-  T.els.forEach((e, k) => { if (T.vi[k] && vi) e.innerHTML = viHtml(T.vi[k]); else e.innerHTML = T.orig[k]; });
-  if (T.en) T.h1.textContent = vi ? T.title : T.en;
+  keepPos(T, () => {
+    T.els.forEach((e, k) => { if (T.vi[k] && vi) e.innerHTML = viHtml(T.vi[k]); else e.innerHTML = T.orig[k]; });
+    if (T.en) T.h1.textContent = vi ? T.title : T.en;
+  });
 }
 function trBar(T, msg, btn) {
   const b = $('#trBar'); if (!b || R.tr !== T) return;
+  b.classList.toggle('stick', !T.vi.every(Boolean));        // chưa dịch xong: nút bám trên cùng, đọc tới giữa bài vẫn bấm được
   b.innerHTML = `<div class="trbar"><span>${esc(msg)}</span>${btn ? `<button type="button" id="trBtn">${esc(btn)}</button>` : ''}</div>`;
 }
 async function startTranslate(meta) {
   R.tr = null;
-  if (!data.cfg?.intl?.includes(meta.source)) return;
+  const intl = data.cfg?.intl?.includes(meta.source), body = ($('#rBody .body') || $('#rBody p.lead'))?.textContent || '';
+  if (!data.cfg?.worker || (body.length > 80 ? isViet(body) : !intl)) return;
   const h1 = $('#rBody h1'), leaf = 'p,h2,h3,h4,li,blockquote,figcaption,td,th';
   const els = [...(meta.en ? [] : [h1]), ...$('#rBody').querySelectorAll('p.lead'), ...[...($('#rBody .body')?.querySelectorAll(leaf) || [])].filter(e => !e.querySelector(leaf + ',img'))].filter(e => /[a-z]{2}/i.test(e.textContent));
   const T = R.tr = { id: meta.id, h1, en: meta.en || '', title: meta.title, els, orig: els.map(e => e.innerHTML), src: els.map(e => inl(e).replace(/\s+/g, ' ').trim()), vi: els.map(() => null), on: true, busy: false };
   const old = await trRead(T.id, els.length); if (R.tr !== T) return;
   if (old) { T.vi = old; trShow(T, true); }
   if (T.vi.every(Boolean)) return trBar(T, 'Bản dịch AI từ tiếng Anh', 'Xem bản gốc');
-  return runTranslate(T);
+  T.need = 'start';
+  trBar(T, old ? 'Mới dịch được một phần' : intl ? 'Bài gốc tiếng Anh' : 'Bài tiếng nước ngoài', old ? 'Dịch tiếp' : 'Dịch toàn bài');
 }
 async function runTranslate(T) {
   const url = data.cfg?.worker, pass = store.get('aiPass', '');
   if (T.busy || !url) return;
   if (!pass) { T.need = 'pass'; return trBar(T, 'Nhập mật khẩu trạm AI một lần để dịch bài', 'Nhập'); }
-  T.busy = true; T.need = '';
+  T.busy = true; T.need = ''; if (!T.on) trShow(T, true);
   const jobs = []; let cur = [], len = 0;                     // phần đầu ngắn để có chữ sớm, các phần sau dài hơn
-  T.src.forEach((t, k) => { if (T.vi[k]) return; if (cur.length && len + t.length > (jobs.length ? 2800 : 1200)) { jobs.push(cur); cur = []; len = 0; } cur.push(k); len += t.length; });
+  const top = $('#rScroll').getBoundingClientRect().top + 60, at = Math.max(0, T.els.findIndex(e => e.getBoundingClientRect().bottom > top));
+  [...T.src.keys()].slice(at).concat([...T.src.keys()].slice(0, at)).forEach(k => { const t = T.src[k]; if (T.vi[k]) return; if (cur.length && len + t.length > (jobs.length ? 2800 : 1200)) { jobs.push(cur); cur = []; len = 0; } cur.push(k); len += t.length; });
   if (cur.length) jobs.push(cur);
   T.els.forEach((e, k) => e.classList.toggle('wait', !T.vi[k]));
   let total = jobs.length, done = 0, err = '';
@@ -672,7 +686,7 @@ async function runTranslate(T) {
         const o = await r.json().catch(() => ({}));
         if (r.status === 401) { store.set('aiPass', ''); T.need = 'pass'; err = 'Mật khẩu trạm chưa đúng'; break; }
         if (!r.ok || !o.vi) throw new Error(o.error || 'HTTP ' + r.status);
-        j.forEach((k, x) => { if (!o.vi[x]) return; T.vi[k] = o.vi[x]; if (T.on) T.els[k].innerHTML = viHtml(o.vi[x]); T.els[k].classList.remove('wait'); });
+        keepPos(T, () => j.forEach((k, x) => { if (!o.vi[x]) return; T.vi[k] = o.vi[x]; if (T.on) T.els[k].innerHTML = viHtml(o.vi[x]); T.els[k].classList.remove('wait'); }));
         done++; await trSave(T.id, T.vi); if (!err) tell();
       } catch (e) { err = err || e.message; }
     }
@@ -687,7 +701,7 @@ async function runTranslate(T) {
 $('#rBody').addEventListener('click', e => {
   const T = R.tr; if (e.target.id !== 'trBtn' || !T) return;
   if (T.need === 'pass') { R.afterPass = () => { closeSheet(); runTranslate(T); }; openSheet(); setMode('sum'); return askPass('Nhập mật khẩu trạm AI (APP_PASS bạn đặt trên GitHub). Chỉ cần nhập 1 lần, lưu trên máy này.'); }
-  if (T.need === 'retry') return runTranslate(T);
+  if (T.need === 'retry' || T.need === 'start') return runTranslate(T);
   trShow(T, !T.on); e.target.textContent = T.on ? 'Xem bản gốc' : 'Xem bản dịch';
 });
 
@@ -992,7 +1006,7 @@ digest = store.get('digest', null);
 if (cached?.items) { data = cached; if (!data.cats.includes(state.cat)) state.cat = data.cats[0]; renderAll(); }
 load();
 // Tự cập nhật app: có bản mới thì tải lại ngay, trừ khi đang đọc dở (khi đó chờ đóng bài hoặc rời app)
-const VER = 14;                                            // tăng cùng lúc với tên cache trong sw.js
+const VER = 15;                                            // tăng cùng lúc với tên cache trong sw.js
 $('#appVer').textContent = VER;
 if ('serviceWorker' in navigator) {
   const sw = navigator.serviceWorker, busy = () => R.el.classList.contains('open') || $('#hSheet').classList.contains('on') || $('#dispPop').classList.contains('on') || document.activeElement === $('#q');
