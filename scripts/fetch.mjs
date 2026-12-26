@@ -37,7 +37,7 @@ export function parseDate(raw) {
   }
   let d = new Date(raw);
   // Không có múi giờ: hiểu là giờ Việt Nam (UTC+7), bất kể máy chạy ở múi nào
-  if (!isNaN(d) && !/((GMT|UTC|Z)([+-]\d{1,4})?|[+-]\d{2}:?\d{2})$/i.test(raw)) d = new Date(d.getTime() - d.getTimezoneOffset() * 60e3 - 7 * 3600e3);
+  if (!isNaN(d) && !/((GMT|UTC|Z)([+-]\d{1,4})?|[ECMP][SD]T|[+-]\d{2}:?\d{2})$/i.test(raw)) d = new Date(d.getTime() - d.getTimezoneOffset() * 60e3 - 7 * 3600e3);
   return d;
 }
 const strip = html => decode(html.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
