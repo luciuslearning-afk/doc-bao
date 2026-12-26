@@ -1,10 +1,18 @@
 // Giữ app chạy được khi mất mạng. Bài đã mở (a/*.json) được giữ lại để đọc offline.
-const C = 'docbao-v12';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+const C = 'docbao-v16';
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png', 'bocbai.js', 'readability.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))))); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil((async () => {
   const old = (await caches.keys()).filter(k => k !== C);
-  await Promise.all(old.map(k => caches.delete(k)));
+  // Mang nội dung bài đã tải sang bản mới (trước đây bị xoá theo bản cũ, làm mất cả bài đã lưu)
+  try {
+    const to = await caches.open(C);
+    for (const k of old.filter(k => k.startsWith('docbao-'))) {
+      const from = await caches.open(k), reqs = (await from.keys()).filter(r => /\/a\/[^/]+\.json$/.test(new URL(r.url).pathname)).slice(-800);
+      await Promise.all(reqs.map(async r => { const x = await from.match(r); if (x) await to.put(r, x); }));
+    }
+  } catch {}
+  await Promise.all(old.filter(k => k.startsWith('docbao-')).map(k => caches.delete(k)));
   await self.clients.claim();
   // Bản trước v12 chưa biết tự tải lại: tải lại giúp
   if (old.some(k => +k.replace('docbao-v', '') < 12)) for (const c of await self.clients.matchAll({ type: 'window' })) c.navigate(c.url).catch(() => {});

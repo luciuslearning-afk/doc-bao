@@ -7,9 +7,9 @@ import { extract } from './article.mjs';
 
 const ROOT = new URL('../', import.meta.url);
 const MAX_ITEMS = 2500;
-const ARTICLE_HOURS = 48;       // chỉ tải nội dung bài trong 48 giờ gần nhất
+const ARTICLE_HOURS = 30 * 24;  // tải sẵn nội dung mọi bài còn trong danh sách, trừ bài quá 30 ngày
 const MAX_NEW_ARTICLES = 500;   // tối đa mỗi lần chạy
-const KEEP_DAYS = 4;            // xoá bài cũ hơn khỏi cache
+const KEEP_DAYS = 4;            // bài đã rời danh sách và cũ hơn thì xoá khỏi cache
 // UA máy tính: VnExpress trả feed rỗng cho UA điện thoại
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 
@@ -149,7 +149,7 @@ async function main() {
   const have = new Set((await readdir(cacheDir)).map(f => f.replace('.json', '')));
   const fails = await readJson(new URL('cache/fails.json', ROOT), {});
   const now = Date.now(), cutoff = now - ARTICLE_HOURS * 3600e3;
-  const want = items.filter(i => i.date && Date.parse(i.date) > cutoff && !have.has(i.id) && !(fails[i.id] > now - 3600e3));
+  const want = items.filter(i => i.date && Date.parse(i.date) > cutoff && !have.has(i.id) && !(fails[i.id] > now - (Date.parse(i.date) > now - 48 * 3600e3 ? 1 : 24) * 3600e3));
   let ok = 0, bad = 0;
   await pool(want.slice(0, MAX_NEW_ARTICLES), 3, async i => {
     try {
@@ -167,7 +167,7 @@ async function main() {
   for (const f of await readdir(cacheDir)) {
     const id = f.replace('.json', '');
     const a = await readJson(new URL(f, cacheDir), null);
-    if (!a || Date.parse(a.date) < now - KEEP_DAYS * 86400e3) { await rm(new URL(f, cacheDir)); have.delete(id); continue; }
+    if (!a || (!keepIds.has(id) && Date.parse(a.date) < now - KEEP_DAYS * 86400e3)) { await rm(new URL(f, cacheDir)); have.delete(id); continue; }
     if (a.image) ogImage.set(id, a.image);
     if (keepIds.has(id)) await copyFile(new URL(f, cacheDir), new URL(f, outDir));
   }
@@ -178,7 +178,7 @@ async function main() {
   await writeFile(new URL('site/news.json', ROOT), JSON.stringify({
     updated: new Date().toISOString(),
     sources: sources.map(s => s.name),
-    cfg: { worker: ai.worker_url || '' },   // trạm Cloudflare Worker cho nút tóm tắt bài
+    cfg: { worker: ai.worker_url || '', intl: sources.filter(s => s.quoc_te).map(s => s.name) },   // trạm Cloudflare Worker cho nút tóm tắt bài
     cats: [...new Set([...chuyen_muc, ...jobs.map(j => j.cat)])].filter(c => jobs.some(j => j.cat === c)),
     items,
   }));
