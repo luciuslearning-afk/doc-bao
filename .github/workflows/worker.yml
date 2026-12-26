@@ -101,6 +101,9 @@ jobs:
           jq -n --arg t "$T" '{title:"Thử",text:$t,question:"Lãi suất điều hành có thay đổi không?"}' > /tmp/q.json
           curl -s -X POST -H 'Content-Type: application/json' -H "X-App-Pass: $P" --data @/tmp/q.json $U | jq -c '{tra_loi: (.answer // "" | .[0:120]), model, tim_qua: .via, so_nguon: (.sources // [] | length), error}'
           curl -s -X POST -H 'Content-Type: application/json' -H "X-App-Pass: $P" -d '{"title":"Test","translate":["Apple said on Friday it will <strong>delay</strong> the launch of its new headset until 2027.","Shares fell 3%."]}' $U | jq -c '{dich: .vi, model, error}'
+          # Dịch cả bài một lượt: ghép dòng chữ (SSE) lại rồi in
+          curl -sN --max-time 90 -X POST -H 'Content-Type: application/json' -H "X-App-Pass: $P" -d '{"title":"Startup founder steps down","full":["Jane Doe, who founded the startup in 2019, said Friday she will step down as CEO.","A person familiar with the matter said the board had pushed her out, but <strong>they</strong> asked not to be named.","It has raised $1.2 billion so far."]}' $U > /tmp/d.txt
+          echo "Dịch cả bài -> $(grep '^data: {' /tmp/d.txt | sed 's/^data: //' | jq -rj '.choices[0].delta.content // empty' | tr '\n' ' ')$(grep -v '^data' /tmp/d.txt | head -c 200)"
           # Nút «Kéo bài về»: thử 1 bài của mỗi báo, bóc bằng đúng mã của app
           npm ci --silent
           curl -s "https://luciuslearning-afk.github.io/doc-bao/news.json" > /tmp/n.json
