@@ -91,7 +91,7 @@ const say = t => { $('#err').hidden = !t; $('#err').textContent = t || ''; if (t
 async function api(name, data = {}) {
   let r;
   try { r = await fetch('/api/' + name, { method: 'POST', headers: { 'x-app': '1', 'content-type': 'application/json' }, body: JSON.stringify(data) }); }
-  catch { throw new Error('Không nối được tới app. Kiểm tra cửa sổ chạy app còn mở không.'); }
+  catch { throw new Error('Không nối được tới app. App có thể đã tắt: mở Termux, gõ torrent (hoặc chạy lại file khởi chạy trên máy tính).'); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || 'Lỗi ' + r.status);
   return j;
