@@ -20,7 +20,7 @@
 :root{--sys:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;color-scheme:light dark;--bg:light-dark(#fff,#111);--card:light-dark(#f4f4f2,#1c1c1c);--ink:light-dark(#141414,#f1f1ef);--mute:light-dark(#6b6b6b,#9a9a96);--line:light-dark(#e8e8e5,#272727);--red:light-dark(#c8102e,#ff5a6e);--redbg:light-dark(#fbeaed,#3a1a20);--chip:light-dark(#141414,#f1f1ef);--chipink:light-dark(#fff,#111);--z:1;--rs:calc(17px*var(--z));--top:env(safe-area-inset-top)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:calc(15px*var(--z))/1.3333 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:calc(15px*var(--z))/1.3333 var(--sys);overflow-x:clip}
 body.lock{overflow:hidden}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -54,9 +54,9 @@ main{padding-bottom:calc(48px + env(safe-area-inset-bottom))}
 .digest{margin:8px 0 6px}
 .digest.empty{padding:14px;border-radius:18px;background:var(--card)}
 .dg-head{display:flex;align-items:baseline;gap:8px;justify-content:space-between}
-.dg-head h2{margin:0;font:700 calc(19px*var(--z))/1.2 var(--sys);letter-spacing:-.2px}
+.dg-head h2{margin:0;font:700 calc(var(--rs) + 3px)/1.2 var(--sys)}
 .dg-head small{color:var(--mute);font-size:calc(12.5px*var(--z));white-space:nowrap}
-.dg-over{margin:4px 0 2px;color:var(--mute);font-size:calc(15px*var(--z));line-height:1.3333}
+.dg-over{margin:4px 0 2px;color:var(--mute);font:400 var(--rs)/1.45 var(--sys)}
 .deck{position:relative;margin-top:10px;touch-action:pan-y;transition:height .22s ease;user-select:none;-webkit-user-select:none}
 .card{position:absolute;left:0;right:0;top:0;display:flex;flex-direction:column;text-align:start;border:0;border-radius:18px;background:var(--card);padding:14px 16px 12px;color:inherit;will-change:transform;-webkit-tap-highlight-color:transparent}
 .card.back{transform:translateY(9px) scale(.95);opacity:.55;overflow:hidden;pointer-events:none}
@@ -67,8 +67,8 @@ main{padding-bottom:calc(48px + env(safe-area-inset-bottom))}
 .st-cat{font-size:calc(12px*var(--z));font-weight:700;color:var(--red)}
 .st-new{font-size:calc(11px*var(--z));font-weight:700;color:#fff;background:var(--red);border-radius:5px;padding:1px 6px}
 .st-time{font-size:calc(12px*var(--z));color:var(--mute);margin-left:auto}
-.card .h{display:block;margin:6px 0 6px;font:700 calc(18px*var(--z))/1.28 var(--sys);letter-spacing:-.2px}
-.card .p{display:block;margin:0 0 10px;font-size:calc(15px*var(--z));line-height:1.4;color:light-dark(#3a3a3a,#c9c9c5)}
+.card .h{display:block;margin:6px 0 6px;font:600 calc(var(--rs) + 2px)/1.3 var(--sys)}
+.card .p{display:block;margin:0 0 10px;font:400 var(--rs)/1.45 var(--sys);color:light-dark(#3a3a3a,#c9c9c5)}
 .card .ft{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px solid var(--line);font-size:calc(12.5px*var(--z));color:var(--mute)}
 .card .ft b{color:var(--red);white-space:nowrap}
 .card{cursor:pointer}
@@ -78,7 +78,7 @@ main{padding-bottom:calc(48px + env(safe-area-inset-bottom))}
 #hSheet{position:fixed;z-index:15;max-height:75%}
 #hShade{position:fixed;inset:0;z-index:14;background:rgb(0 0 0/.3);opacity:0;pointer-events:none;transition:opacity .25s}
 #hShade.on{opacity:1;pointer-events:auto}
-#hSheet .h2{font:700 calc(var(--rs) + 1px)/1.3 var(--sys);margin:2px 0 10px}
+#hSheet .h2{font:600 calc(var(--rs) + 2px)/1.3 var(--sys);margin:2px 0 10px}
 #hSheet .btn{width:100%;margin-top:12px}
 .card.done{align-items:center;justify-content:center;text-align:center;gap:10px;padding:26px 16px}
 .card.done .h{margin:0}
@@ -95,10 +95,19 @@ main{padding-bottom:calc(48px + env(safe-area-inset-bottom))}
 .it-sum{position:relative;display:flex;align-items:center;gap:4px;margin:-3px 0 -3px auto;height:26px;padding:0 10px 0 8px;border:0;border-radius:999px;background:var(--redbg);color:var(--red);font-weight:700;font-size:calc(12.5px*var(--z));white-space:nowrap}
 .it-sum::after{content:"";position:absolute;inset:-9px -6px}
 .it-sum svg{width:13px;height:13px}
+.acts{display:flex;align-items:center;gap:8px;margin-left:auto}
+.acts .it-sum{margin-left:0}
+.by:has(.tag):has(.tri) .acts{flex-basis:100%;justify-content:flex-end;margin-top:5px}   /* chật chỗ: nút luôn ở hàng riêng, đổi chữ không làm nhảy dòng */
+.it-sum.tri,.dg-sum.tri{background:var(--card);color:var(--ink);font-variant-numeric:tabular-nums}
+.card .dg-sum.tri{background:var(--bg)}
+.tri.run{color:var(--mute)!important}
+.tri.ok{color:light-dark(#0a7a3d,#62d391)!important}
+#toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));z-index:30;width:max-content;max-width:min(520px,calc(100vw - 32px));transform:translate(-50%,160%);transition:transform .25s ease;border:0;border-radius:14px;background:var(--chip);color:var(--chipink);padding:12px 16px;text-align:start;font:500 calc(14.5px*var(--z))/1.4 var(--sys);visibility:hidden}
+#toast.on{transform:translate(-50%,0);visibility:visible}
 .pics .item.hasimg{grid-template-columns:minmax(0,1fr) 84px}
 .time{font-variant-numeric:tabular-nums}
 .item.new .src::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-right:5px;vertical-align:1px}
-.item .h{display:block;margin:0 0 3px;font-size:calc(15px*var(--z));line-height:1.3333;font-weight:600}
+.item .h{display:block;margin:0 0 4px;font:600 var(--rs)/1.35 var(--sys)}
 .pics .item .h{display:block;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .by{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:calc(12.5px*var(--z));color:var(--mute)}
 .src{font-weight:700}
@@ -140,11 +149,11 @@ article{max-width:680px;margin:0 auto;padding:18px max(18px,env(safe-area-inset-
 #trBar.stick{position:sticky;top:6px;z-index:3}
 #trBar.stick .trbar{box-shadow:0 2px 10px rgb(0 0 0/.12)}
 #rBody .wait{opacity:.45}
-article h1{font:700 calc(var(--rs) + 7px)/1.25 var(--sys);letter-spacing:-.3px;margin:0 0 14px;flex:none}
+article h1{font:600 calc(var(--rs) + 7px)/1.28 var(--sys);letter-spacing:0;margin:0 0 14px;flex:none}
 .lead{font:600 var(--rs)/1.45 var(--sys);margin:0 0 16px}
 .body{font:400 var(--rs)/1.5 var(--sys)}
 .body p{margin:0 0 1em}
-.body h2,.body h3,.body h4{font:700 calc(var(--rs) + 1px)/1.35 var(--sys);margin:1.4em 0 .6em}
+.body h2,.body h3,.body h4{font:600 calc(var(--rs) + 2px)/1.35 var(--sys);margin:1.4em 0 .6em}
 .body figure{margin:1.2em -18px}
 .body img{width:100%;height:auto;display:block;background:var(--card);margin:1em 0}
 .body figure img{margin:0}
@@ -156,7 +165,7 @@ article h1{font:700 calc(var(--rs) + 7px)/1.25 var(--sys);letter-spacing:-.3px;m
 .btn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;border-radius:12px;border:1px solid var(--line);background:none;font-weight:600;color:inherit;text-decoration:none;padding:8px 14px;text-align:center}
 .next{text-align:start;justify-content:flex-start;background:var(--card);border:0;display:block}
 .next small{display:block;color:var(--mute);font-weight:600;font-size:calc(12.5px*var(--z))}
-.next span{font:600 calc(16px*var(--z))/1.3125 var(--sys)}
+.next span{font:600 var(--rs)/1.35 var(--sys)}
 .loading{color:var(--mute);padding:40px 0;text-align:center}
 .save[aria-pressed=true]{color:var(--red)}
 .save[aria-pressed=true] svg{fill:currentColor}
@@ -216,7 +225,6 @@ article h1{font:700 calc(var(--rs) + 7px)/1.25 var(--sys);letter-spacing:-.3px;m
 #pane{display:none}
 @supports not (-webkit-touch-callout:none){html{overscroll-behavior-y:contain}}   /* Android: không để Chrome tải lại cả trang khi kéo xuống, app đã có kéo để tải tin */
 @media(min-width:600px) and (min-height:450px){
-  :root{--rs:calc(18px*var(--z))}
   .wrap{max-width:1000px;padding-inline:max(24px,env(safe-area-inset-left)) max(24px,env(safe-area-inset-right))}
   .row{margin-inline:-24px;padding-inline:24px}
   .chip{height:38px;padding:0 16px}
@@ -242,6 +250,8 @@ article h1{font:700 calc(var(--rs) + 7px)/1.25 var(--sys);letter-spacing:-.3px;m
   .by{column-gap:6px}
   .tag{padding:0 5px}
   .it-sum{height:28px;padding:0 9px 0 7px;gap:3px}
+  .acts{gap:6px}
+  .by:has(.tri) .acts{flex-basis:100%;justify-content:flex-end;margin-top:5px}
 }
 /* Nằm ngang: danh sách bên trái, bài đọc bên phải */
 @media(min-width:900px) and (min-height:450px){
@@ -257,14 +267,14 @@ article h1{font:700 calc(var(--rs) + 7px)/1.25 var(--sys);letter-spacing:-.3px;m
   #pane{display:block;position:fixed;inset-block:0;right:0;z-index:3;background:var(--bg);overflow-y:auto;overscroll-behavior:contain;padding:calc(var(--top) + 26px) 32px 40px}
   .item{scroll-margin:calc(var(--hh,150px) + 44px) 0 24px}
   .item.cur{background:var(--redbg);border-radius:12px;margin-inline:-10px;padding-inline:10px;width:auto;border-bottom-color:transparent}
-  .item.cur .h{color:var(--ink);font-weight:700}
+  .item.cur .h{color:var(--ink);font-weight:600}
   .item.cur .it-sum{background:var(--bg)}
 }
-#pane h2{margin:0 0 4px;font:700 calc(22px*var(--z))/1.2 var(--sys);letter-spacing:-.3px}
+#pane h2{margin:0 0 4px;font:700 calc(var(--rs) + 3px)/1.2 var(--sys)}
 #pane>p{margin:0 0 10px;color:var(--mute);font-size:calc(14px*var(--z))}
 .pn{display:block;width:100%;max-width:720px;text-align:start;border:0;border-bottom:1px solid var(--line);background:none;padding:13px 0}
 .pn .top2{display:flex;align-items:center;gap:6px}
-.pn .h{display:block;margin-top:4px;font:600 calc(17px*var(--z))/1.35 var(--sys)}
+.pn .h{display:block;margin-top:4px;font:600 var(--rs)/1.35 var(--sys)}
 .pn.old .h{color:var(--mute);font-weight:500}
 </style>
 </head>
@@ -299,9 +309,10 @@ article h1{font:700 calc(var(--rs) + 7px)/1.25 var(--sys);letter-spacing:-.3px;m
 </main>
 
 <aside id="pane" aria-label="Tin chính hôm nay"></aside>
+<button id="toast" type="button" role="status"></button>
 <div id="hShade"></div>
 <div class="sheet" id="hSheet" aria-hidden="true">
-  <div class="sh-head"><b>Ý chính · AI tóm tắt</b><button class="icon" id="hClose" aria-label="Đóng">✕</button></div>
+  <div class="sh-head"><b id="hTitle">Ý chính · AI tóm tắt</b><button class="icon" id="hClose" aria-label="Đóng">✕</button></div>
   <div class="sh-body" id="hOut"></div>
 </div>
 <div id="reader" aria-hidden="true">
@@ -383,7 +394,7 @@ function row(i) {
   const st = storyOf.get(i.id);
   const cls = ['item', i.image ? 'hasimg' : '', read.has(i.id) ? 'read' : '', isNew(i) ? 'new' : '', R.id === i.id ? 'cur' : ''].join(' ');
   return `<div class="${cls}" data-open="${esc(i.id)}">
-    <span><button class="op" type="button" data-open="${esc(i.id)}"><span class="h">${esc(i.title)}</span></button><span class="by"><span class="src">${esc(i.source)}</span><span class="time">${esc(state.src === 'saved' ? ago(i.date) : hhmm(i.date))}</span>${st !== undefined ? '<span class="tag">Tin chính</span>' : ''}<button class="it-sum" type="button" data-sumi="${esc(i.id)}" aria-label="Tóm tắt bằng AI">${SPARK}Tóm tắt</button></span></span>
+    <span><button class="op" type="button" data-open="${esc(i.id)}"><span class="h">${esc(i.title)}</span></button><span class="by"><span class="src">${esc(i.source)}</span><span class="time">${esc(state.src === 'saved' ? ago(i.date) : hhmm(i.date))}</span>${st !== undefined ? '<span class="tag">Tin chính</span>' : ''}<span class="acts">${triBtn(i, 'it-sum')}<button class="it-sum" type="button" data-sumi="${esc(i.id)}" aria-label="Tóm tắt bằng AI">${SPARK}Tóm tắt</button></span></span></span>
     ${i.image ? `<span class="thumb">${state.pics ? `<img src="${esc(i.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>` : ''}
   </div>`;
 }
@@ -465,7 +476,7 @@ function cardHtml(s, cls) {
     <span class="top2"><span class="st-cat">${esc(catOf(s))}</span>${isSeen(s) ? '' : '<span class="st-new">Mới</span>'}<span class="st-time">${esc(hhmm(newsAt(s) || digest.updated))}</span></span>
     <span class="h">${esc(s.title)}</span>
     <span class="p">${esc(s.summary)}</span>
-    <span class="ft"><span>${Object.entries(bySrc).map(([src, c]) => esc(src) + (c > 1 ? ' (' + c + ')' : '')).join(', ')}</span><span class="ft-r"><button class="dg-sum" type="button" data-sum="${k}">${SPARK}Tóm tắt</button><b>Đọc bài ›</b></span></span>
+    <span class="ft"><span>${Object.entries(bySrc).map(([src, c]) => esc(src) + (c > 1 ? ' (' + c + ')' : '')).join(', ')}</span><span class="ft-r">${triBtn(firstRef(s), 'dg-sum', k)}<button class="dg-sum" type="button" data-sum="${k}">${SPARK}Tóm tắt</button><b>Đọc bài ›</b></span></span>
   </div>`;
 }
 // Tablet nằm ngang, chưa mở bài: khung bên phải liệt kê mọi tin chính để liếc một lần thấy hết
@@ -525,7 +536,7 @@ function bindDeck() {
   const end = e => {
     if (e.pointerId !== id) return; id = null;
     if (!lock && e.type === 'pointerup') {                    // chạm nhẹ = mở tin, không chờ sự kiện click
-      if (e.target.closest('[data-sum]')) return;
+      if (e.target.closest('[data-sum],[data-tri]')) return;
       const c = e.target.closest('.front[data-story]');
       if (c) { tapAt = Date.now(); openStory(+c.dataset.story); }
       return;
@@ -594,7 +605,7 @@ try { localStorage.removeItem('rs2'); } catch {}
 async function openArticle(id, storyIdx, push = true) {
   const meta = byId(id) || digest?.stories?.[storyIdx]?.refs.find(r => r.id === id);
   if (!meta) return;
-  R.id = id; R.story = storyIdx ?? null;
+  R.id = id; R.story = storyIdx ?? null; $('#toast').classList.remove('on');
   read.add(id); store.set('read', [...read].slice(-2000));
   $('#rSave').setAttribute('aria-pressed', !!saved[id]); markCur();
   const story = R.story !== null ? digest?.stories?.[R.story] : null;
@@ -603,7 +614,7 @@ async function openArticle(id, storyIdx, push = true) {
   const head = `${ai}${also}<div id="aiTop"></div><div class="rmeta"><b>${esc(meta.source)}</b> · ${esc(ago(meta.date))}<span id="rmin"></span></div><h1>${esc(meta.title)}</h1><div id="trBar"></div>`;
   const body = $('#rBody');
   body.innerHTML = head + '<div class="loading">Đang tải bài…</div>';
-  R.art = null; closeSheet();
+  R.art = R.tr = null; closeSheet();
   $('#rScroll').scrollTop = 0; $('#prog').style.width = '0';
   if (!R.el.classList.contains('open')) {
     R.y = scrollY;
@@ -679,10 +690,9 @@ async function pullOpen(id) {
 function openStory(k) {
   const s = digest?.stories?.[k]; if (!s) return;
   markStorySeen(s); R.tried = new Set();
-  const ok = r => byId(r.id)?.full ?? r.full;
-  const first = s.refs.find(ok) || s.refs[0];
-  return openArticle(first.id, k);
+  return openArticle(firstRef(s).id, k);
 }
+function firstRef(s) { return s.refs.find(r => byId(r.id)?.full ?? r.full) || s.refs[0]; }
 // Hai khung: tô tin đang đọc trong danh sách bên trái
 const wide = matchMedia('(min-width:900px) and (min-height:450px)');
 function markCur() {
@@ -705,7 +715,7 @@ function markCur() {
   });
 }
 function closeReader(instant) {
-  R.art = null; closeSheet();
+  R.art = R.tr = null; closeSheet();
   if (instant) { R.el.classList.add('drag'); requestAnimationFrame(() => requestAnimationFrame(() => R.el.classList.remove('drag'))); }
   R.el.style.transform = '';
   R.el.classList.remove('open'); R.el.setAttribute('aria-hidden', 'true'); document.body.classList.remove('lock');
@@ -759,62 +769,47 @@ const DICH = 'ban-dich', trUrl = id => new URL('dich/' + id + '.json', location.
 const inl = n => [...n.childNodes].map(c => c.nodeType === 3 ? c.textContent : c.nodeType !== 1 ? '' : /^(STRONG|B)$/.test(c.tagName) ? `<strong>${inl(c)}</strong>` : /^(EM|I)$/.test(c.tagName) ? `<em>${inl(c)}</em>` : c.tagName === 'BR' ? ' ' : inl(c)).join('');
 const viHtml = t => esc(t).replace(/&lt;(\/?)(strong|em)&gt;/g, '<$1$2>');
 async function trRead(id, n) { try { const r = await (await caches.open(DICH)).match(trUrl(id)); const j = r && await r.json(); return j?.vi?.length === n ? j : null; } catch { return null; } }
+const TRS = new Map();                                       // id bài -> 'done' | 'part': đã có bản dịch trên máy
+const trId = u => decodeURIComponent(u.split('/').pop().replace(/\.json$/, ''));
 async function trSave(id, vi) {
+  TRS.set(id, vi.every(Boolean) ? 'done' : 'part');
   try {
     const c = await caches.open(DICH); await c.put(trUrl(id), new Response(JSON.stringify({ vi, v: 2 }), { headers: { 'Content-Type': 'application/json' } }));
     const old = (await c.keys()).filter(k => !Object.keys(saved).some(s => k.url === trUrl(s)));   // giữ 200 bản gần nhất, cộng các bài đã lưu
-    for (const k of old.slice(0, Math.max(0, old.length - 200))) await c.delete(k);
+    for (const k of old.slice(0, Math.max(0, old.length - 200))) { await c.delete(k); TRS.delete(trId(k.url)); }
   } catch {}
 }
-function trShow(T, vi) {                                     // vi = false: bản gốc
-  T.on = vi;
-  keepPos(T, () => {
-    T.els.forEach((e, k) => { if (T.vi[k] && vi) e.innerHTML = viHtml(T.vi[k]); else e.innerHTML = T.orig[k]; });
-    if (T.en) T.h1.textContent = vi ? T.title : T.en;
-  });
-}
-function trBar(T, msg, btn) {
-  const b = $('#trBar'); if (!b || R.tr !== T) return;
-  b.classList.toggle('stick', !T.vi.every(Boolean));        // chưa dịch xong: nút bám trên cùng, đọc tới giữa bài vẫn bấm được
-  b.innerHTML = `<div class="trbar"><span>${esc(msg)}</span>${btn ? `<button type="button" id="trBtn">${esc(btn)}</button>` : ''}</div>`;
-}
-async function startTranslate(meta) {
-  R.tr = null;
-  const intl = data.cfg?.intl?.includes(meta.source), body = ($('#rBody .body') || $('#rBody p.lead'))?.textContent || '';
-  if (!data.cfg?.worker || (body.length > 80 ? isViet(body) : !intl)) return;
-  const h1 = $('#rBody h1'), leaf = 'p,h2,h3,h4,li,blockquote,figcaption,td,th';
-  const els = [...(meta.en ? [] : [h1]), ...$('#rBody').querySelectorAll('p.lead'), ...[...($('#rBody .body')?.querySelectorAll(leaf) || [])].filter(e => !e.querySelector(leaf + ',img'))].filter(e => /[a-z]{2}/i.test(e.textContent));
-  const T = R.tr = { id: meta.id, h1, en: meta.en || '', title: meta.title, els, orig: els.map(e => e.innerHTML), src: els.map(e => inl(e).replace(/\s+/g, ' ').trim()), vi: els.map(() => null), on: true, busy: false };
-  const old = await trRead(T.id, els.length); if (R.tr !== T) return;
-  if (old) { T.vi = old.vi; trShow(T, true); }
-  if (old && old.v !== 2) { T.cu = true; T.need = 'start'; return trBar(T, 'Bản dịch theo cách cũ', 'Dịch lại'); }
-  if (T.vi.every(Boolean)) return trBar(T, 'Bản dịch AI từ tiếng Anh', 'Xem bản gốc');
-  T.need = 'start';
-  trBar(T, old ? 'Mới dịch được một phần' : intl ? 'Bài gốc tiếng Anh' : 'Bài tiếng nước ngoài', old ? 'Dịch tiếp' : 'Dịch toàn bài');
-}
-async function runTranslate(T) {
-  const url = data.cfg?.worker, pass = store.get('aiPass', '');
-  if (T.busy || !url) return;
-  if (!pass) { T.need = 'pass'; return trBar(T, 'Nhập mật khẩu trạm AI một lần để dịch bài', 'Nhập'); }
-  T.busy = true; T.need = ''; if (T.cu) { T.cu = false; T.vi = T.els.map(() => null); }
-  if (!T.on) trShow(T, true);
-  const top = $('#rScroll').getBoundingClientRect().top + 60, at = $('#rScroll').scrollTop < 200 ? 0 : Math.max(0, T.els.findIndex(e => e.getBoundingClientRect().bottom > top));
-  T.els.forEach((e, k) => e.classList.toggle('wait', !T.vi[k]));
-  const total = T.vi.filter(x => !x).length, live = () => R.tr === T && R.id === T.id; let err = '', got = '', cut = false;
-  const tell = () => { const n = total - T.vi.filter(x => !x).length; trBar(T, n ? `AI đang dịch… ${Math.round(n / total * 100)}%` : 'AI đang đọc cả bài…', T.on ? 'Xem bản gốc' : 'Xem bản dịch'); }; tell();
-  // Đoạn nào đã trọn (có mã của đoạn sau, hoặc hết bài) thì hiện ngay
-  const put = async end => {
+if ('caches' in window) (async () => {
+  const c = await caches.open(DICH); await Promise.all((await c.keys()).map(async k => { const j = await (await c.match(k)).json(), id = trId(k.url); if (j.v === 2 && !TRS.has(id)) TRS.set(id, j.vi.every(Boolean) ? 'done' : 'part'); }));
+  TRS.forEach((v, id) => trBtns(id));
+})().catch(() => {});
+
+// Các đoạn cần dịch của một bài. Dùng chung cho màn đọc và lúc dịch từ ngoài, nên hai nơi ra cùng một danh sách đoạn
+const LEAF = 'p,h2,h3,h4,li,blockquote,figcaption,td,th';
+const trBlocks = (root, meta) => [...(meta.en ? [] : [root.querySelector('h1')]), ...root.querySelectorAll('p.lead'), ...[...(root.querySelector('.body')?.querySelectorAll(LEAF) || [])].filter(e => !e.querySelector(LEAF + ',img'))].filter(e => /[a-z]{2}/i.test(e.textContent));
+const trSrc = els => els.map(e => inl(e).replace(/\s+/g, ' ').trim());
+
+// Việc dịch chạy độc lập với màn đọc: đóng bài hay mở bài khác vẫn dịch tiếp
+const JOBS = new Map(), trQ = []; let trRunning = 0;
+const trPct = J => { const n = J.total - J.vi.filter(x => !x).length; return n > 0 ? Math.round(n / J.total * 100) : 0; };
+async function trRun(J, from = 0) {
+  if (J.busy) return;
+  if (J.cu) { J.cu = false; J.vi.fill(null); }
+  J.busy = true; J.err = J.need = ''; J.total = J.vi.filter(x => !x).length; JOBS.set(J.id, J);
+  if (trRunning >= 2) { J.wait = true; trUp(J); await new Promise(z => trQ.push(z)); J.wait = false; } else trRunning++;   // tối đa 2 bài cùng lúc, bài sau xếp hàng
+  trUp(J);
+  let got = '';
+  const put = async end => {                                 // đoạn nào đã trọn (có mã của đoạn sau, hoặc hết bài) thì nhận
     const t = got.replace(/<ghichu>[\s\S]*?(<\/ghichu>|$)/, ''), news = [];
-    for (const m of t.matchAll(/\[\[(\d+)\]\]\s*([\s\S]*?)(?=\[\[\d+\]\]|$)/g)) { const k = m[1] - 1, v = m[2].trim(); if (v && T.els[k] && !T.vi[k] && (end || m.index + m[0].length < t.length)) news.push([k, v]); }
+    for (const m of t.matchAll(/\[\[(\d+)\]\]\s*([\s\S]*?)(?=\[\[\d+\]\]|$)/g)) { const k = m[1] - 1, v = m[2].trim(); if (v && k >= 0 && k < J.vi.length && !J.vi[k] && (end || m.index + m[0].length < t.length)) news.push([k, v]); }
     if (!news.length) return;
-    keepPos(T, () => news.forEach(([k, v]) => { T.vi[k] = v; if (T.on) T.els[k].innerHTML = viHtml(v); T.els[k].classList.remove('wait'); }));
-    await trSave(T.id, T.vi); if (live()) tell();
+    news.forEach(([k, v]) => { J.vi[k] = v; }); trUp(J, news); await trSave(J.id, J.vi);
   };
   try {
-    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Pass': pass }, body: JSON.stringify({ title: T.en || T.title, full: T.src, have: T.vi, from: at }) });
+    const r = await fetch(data.cfg.worker, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Pass': store.get('aiPass', '') }, body: JSON.stringify({ title: J.en || J.title, full: J.src, have: J.vi, from }) });
     if (!r.ok) {
       const o = await r.json().catch(() => ({}));
-      if (r.status === 401) { store.set('aiPass', ''); T.need = 'pass'; }
+      if (r.status === 401) { store.set('aiPass', ''); J.need = 'pass'; }
       throw new Error(r.status === 401 ? 'Mật khẩu trạm chưa đúng' : o.error || 'HTTP ' + r.status);
     }
     const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', raw = '', fin = '';
@@ -825,23 +820,124 @@ async function runTranslate(T) {
       got += j.choices?.[0]?.delta?.content || ''; fin = j.choices?.[0]?.finish_reason || fin;
     };
     for (let x; !(x = await rd.read()).done;) {
-      if (!live()) { rd.cancel().catch(() => {}); cut = true; break; }         // rời bài: phần đã xong vẫn giữ, mở lại thì dịch tiếp
       const s = dec.decode(x.value, { stream: true }); buf += s; if (raw.length < 3e5) raw += s;
       const ls = buf.split('\n'); buf = ls.pop(); ls.forEach(l => line(l.trim())); await put(false);
     }
-    if (!cut) { line(buf.trim()); if (!got) try { const c = JSON.parse(raw).choices[0]; got = c.message.content; fin = c.finish_reason; } catch {} await put(fin === 'stop'); }
-  } catch (e) { err = e.message === 'Load failed' || e.message === 'Failed to fetch' || e.message === 'network error' ? 'mất kết nối' : e.message; }
-  T.busy = false; T.els.forEach(e => e.classList.remove('wait'));
-  if (R.tr !== T) return;
-  if (T.need === 'pass') return trBar(T, err, 'Nhập lại');
-  if (!T.vi.every(Boolean)) { T.need = 'retry'; return trBar(T, err ? 'Chưa dịch xong: ' + err : 'Còn vài đoạn chưa dịch', err && !T.vi.some(Boolean) ? 'Thử lại' : 'Dịch tiếp'); }
-  trBar(T, 'Bản dịch AI từ tiếng Anh', T.on ? 'Xem bản gốc' : 'Xem bản dịch');
+    line(buf.trim()); if (!got) try { const c = JSON.parse(raw).choices[0]; got = c.message.content; fin = c.finish_reason; } catch {}
+    await put(fin === 'stop');
+  } catch (e) { J.err = ['Load failed', 'Failed to fetch', 'network error'].includes(e.message) ? 'mất kết nối' : e.message; }
+  J.busy = false; J.ran = true; if (trQ.length) trQ.shift()(); else trRunning--;
+  const ok = J.vi.every(Boolean); if (ok) JOBS.delete(J.id);
+  trUp(J);
+  if (R.tr?.J !== J) {                                       // đang ở ngoài hoặc đọc bài khác
+    if (J.need === 'pass') askHome(() => trOut(J.id), 'Mật khẩu trạm chưa đúng, nhập lại:');
+    else if (ok) toast('Đã dịch xong: ' + J.title + ' · Chạm để đọc', () => trTap(J.id));
+    else toast('Chưa dịch xong: ' + (J.err || 'còn vài đoạn') + ' · Chạm để dịch tiếp', () => trTap(J.id));
+  }
+}
+// Cập nhật mọi nơi đang hiện việc dịch này: màn đọc và các nút ở ngoài
+function trUp(J, news) {
+  trBtns(J.id);
+  const T = R.tr; if (T?.J !== J) return;
+  if (news) keepPos(T, () => news.forEach(([k, v]) => { if (T.on) T.els[k].innerHTML = viHtml(v); }));
+  T.els.forEach((e, k) => e.classList.toggle('wait', !!J.busy && !J.vi[k]));
+  trState(T);
+}
+
+/* Nút «Dịch» ở ngoài: dịch ngầm cả bài, xong thì chạm để đọc bản dịch */
+const TRI = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.87 15.07l-2.54-2.51.03-.03A17.52 17.52 0 0 0 14.07 6H17V4h-7V2H8v2H1v1.99h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11.76-2.04zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7l1.62-4.33L19.12 17z"/></svg>';
+function triLabel(id) {
+  const J = JOBS.get(id);
+  if (J?.busy) { const p = J.src && !J.wait ? trPct(J) : 0; return ['run', J.wait ? 'Chờ dịch' : p ? `Dịch ${p}%` : 'Đang dịch']; }
+  return TRS.get(id) === 'done' ? ['ok', 'Đã dịch ›'] : TRS.get(id) === 'part' || J?.err ? ['', 'Dịch tiếp'] : ['', 'Dịch'];
+}
+function triBtn(i, cls, k) {
+  if (!data.cfg?.worker || !data.cfg.intl?.includes(i.source)) return '';
+  const [c, t] = triLabel(i.id);
+  return `<button class="${cls} tri ${c}" type="button" data-tri="${esc(i.id)}"${k === undefined ? '' : ` data-k="${k}"`} aria-label="Dịch toàn bài: ${t}">${TRI}<span>${t}</span></button>`;
+}
+function trBtns(id) {
+  const [c, t] = triLabel(id);
+  document.querySelectorAll(`[data-tri="${CSS.escape(id)}"]`).forEach(b => { b.classList.toggle('run', c === 'run'); b.classList.toggle('ok', c === 'ok'); b.lastElementChild.textContent = t; b.setAttribute('aria-label', 'Dịch toàn bài: ' + t); });
+}
+const trMeta = id => byId(id) || digest?.stories?.flatMap(s => s.refs).find(r => r.id === id);
+function trTap(id, k) {                                      // đã dịch hoặc đang dịch: mở bài (đang dịch thì đọc dần); chưa thì bắt đầu dịch
+  if (!JOBS.get(id)?.busy && TRS.get(id) !== 'done') return trOut(id);
+  R.tried = null; closeHome();
+  if (k === undefined) return openArticle(id, undefined, !R.el.classList.contains('open'));
+  markStorySeen(digest?.stories?.[k]); return openArticle(id, +k);
+}
+async function trOut(id) {
+  const meta = trMeta(id); let J = JOBS.get(id); if (!meta || J?.busy) return;
+  if (!store.get('aiPass', '')) return askHome(() => trOut(id));
+  if (!J?.src) {
+    J = { id, title: meta.title, en: meta.en || '', busy: true }; JOBS.set(id, J); trBtns(id);
+    let bad = null;
+    J.ready = (async () => {
+      const a = await getArt(id, meta.full) || await pullArt(meta);   // như màn đọc; chưa tải sẵn thì kéo bài về
+      const doc = new DOMParser().parseFromString(`<h1>${esc(meta.title)}</h1>${a.lead ? `<p class="lead">${esc(a.lead)}</p>` : ''}<div class="body">${a.html}</div>`, 'text/html');
+      const src = trSrc(trBlocks(doc, meta)); if (!src.length) throw new Error('bài không có chữ để dịch');
+      const old = await trRead(id, src.length); J.vi = old?.v === 2 ? old.vi : src.map(() => null); J.src = src;
+    })().catch(e => { bad = e; });
+    await J.ready; J.ready = null; J.busy = false;
+    if (bad) { JOBS.delete(id); trBtns(id); return bad.pass ? askHome(() => trOut(id), 'Mật khẩu trạm chưa đúng, nhập lại:') : toast('Chưa dịch được: ' + bad.message); }
+  }
+  return trRun(J);
+}
+let toastT = 0;
+function toast(msg, fn) {
+  const b = $('#toast'); b.textContent = msg; b.classList.add('on'); clearTimeout(toastT);
+  b.onclick = () => { b.classList.remove('on'); fn?.(); }; toastT = setTimeout(() => b.classList.remove('on'), 7000);
+}
+
+/* Dịch trong màn đọc */
+function trShow(T, vi) {                                     // vi = false: bản gốc
+  T.on = vi;
+  keepPos(T, () => {
+    T.els.forEach((e, k) => { if (T.J.vi[k] && vi) e.innerHTML = viHtml(T.J.vi[k]); else e.innerHTML = T.orig[k]; });
+    if (T.en) T.h1.textContent = vi ? T.title : T.en;
+  });
+}
+function trBar(T, msg, btn) {
+  const b = $('#trBar'); if (!b || R.tr !== T) return;
+  b.classList.toggle('stick', !T.J.vi.every(Boolean));      // chưa dịch xong: nút bám trên cùng, đọc tới giữa bài vẫn bấm được
+  b.innerHTML = `<div class="trbar"><span>${esc(msg)}</span>${btn ? `<button type="button" id="trBtn">${esc(btn)}</button>` : ''}</div>`;
+}
+function trState(T) {
+  const J = T.J, some = J.vi.some(Boolean), flip = T.on ? 'Xem bản gốc' : 'Xem bản dịch';
+  if (J.busy) return trBar(T, J.wait ? 'Chờ dịch xong bài trước…' : trPct(J) ? `AI đang dịch… ${trPct(J)}%` : 'AI đang đọc cả bài…', flip);
+  if (J.need === 'pass') return trBar(T, J.err, 'Nhập lại');
+  if (J.cu) return trBar(T, 'Bản dịch theo cách cũ', 'Dịch lại');
+  if (J.vi.every(Boolean)) return trBar(T, 'Bản dịch AI từ tiếng Anh', flip);
+  if (J.err) return trBar(T, 'Chưa dịch xong: ' + J.err, some ? 'Dịch tiếp' : 'Thử lại');
+  if (some) return trBar(T, J.ran ? 'Còn vài đoạn chưa dịch' : 'Mới dịch được một phần', 'Dịch tiếp');
+  trBar(T, T.intl ? 'Bài gốc tiếng Anh' : 'Bài tiếng nước ngoài', 'Dịch toàn bài');
+}
+async function startTranslate(meta) {
+  R.tr = null;
+  const intl = data.cfg?.intl?.includes(meta.source), body = ($('#rBody .body') || $('#rBody p.lead'))?.textContent || '';
+  if (!data.cfg?.worker || (body.length > 80 ? isViet(body) : !intl)) return;
+  const h1 = $('#rBody h1'), els = trBlocks($('#rBody'), meta), gone = () => R.id !== meta.id || !h1.isConnected;
+  if (JOBS.get(meta.id)?.ready) await JOBS.get(meta.id).ready;
+  let J = JOBS.get(meta.id);
+  if (J?.src?.length !== els.length) {
+    J = { id: meta.id, title: meta.title, en: meta.en || '', src: trSrc(els), vi: els.map(() => null) };
+    const old = await trRead(J.id, els.length); if (old) { J.vi = old.vi; J.cu = old.v !== 2; }
+  }
+  if (gone()) return;
+  const T = R.tr = { J, h1, intl, en: meta.en || '', title: meta.title, els, orig: els.map(e => e.innerHTML), on: true };
+  if (J.vi.some(Boolean)) trShow(T, true);
+  trUp(J);
 }
 $('#rBody').addEventListener('click', e => {
   const T = R.tr; if (e.target.id !== 'trBtn' || !T) return;
-  if (T.need === 'pass') { R.afterPass = () => { closeSheet(); runTranslate(T); }; openSheet(); setMode('sum'); return askPass('Nhập mật khẩu trạm AI (APP_PASS bạn đặt trên GitHub). Chỉ cần nhập 1 lần, lưu trên máy này.'); }
-  if (T.need === 'retry' || T.need === 'start') return runTranslate(T);
-  trShow(T, !T.on); e.target.textContent = T.on ? 'Xem bản gốc' : 'Xem bản dịch';
+  const J = T.J, go = () => {
+    if (R.tr !== T) return; if (!T.on) trShow(T, true);
+    const top = $('#rScroll').getBoundingClientRect().top + 60; trRun(J, $('#rScroll').scrollTop < 200 ? 0 : Math.max(0, T.els.findIndex(e => e.getBoundingClientRect().bottom > top)));   // dịch từ chỗ đang đọc
+  };
+  if (J.busy || (J.vi.every(Boolean) && !J.cu)) { trShow(T, !T.on); return trState(T); }
+  if (store.get('aiPass', '')) return go();
+  R.afterPass = () => { closeSheet(); go(); }; openSheet(); setMode('sum'); askPass('Nhập mật khẩu trạm AI (APP_PASS bạn đặt trên GitHub). Chỉ cần nhập 1 lần, lưu trên máy này.');
 });
 
 /* ---------- Tóm tắt ý chính (qua Cloudflare Worker) ---------- */
@@ -875,6 +971,14 @@ function saveSum(id, bullets) {
   store.set('aiIds', ids);
 }
 // Tóm tắt ngay trên thẻ tin chính, không cần mở bài
+function askHome(fn, msg) {
+  const sh = $('#hSheet'); sh.dataset.k = 'pass'; $('#hTitle').textContent = 'Mật khẩu trạm AI';
+  $('#hOut').innerHTML = `<p>${esc(msg || 'Nhập mật khẩu trạm AI (APP_PASS bạn đặt trên GitHub). Chỉ cần nhập 1 lần, lưu trên máy này.')}</p><input id="hPassIn" type="password" autocomplete="current-password" placeholder="Mật khẩu"><button class="btn" id="hPassOk" type="button">Lưu mật khẩu</button>`;
+  sh.classList.add('on'); $('#hShade').classList.add('on'); sh.setAttribute('aria-hidden', 'false');
+  const ok = () => { const v = $('#hPassIn').value.trim(); if (!v) return; store.set('aiPass', v); $('#hPassIn').blur(); closeHome(); fn(); };
+  $('#hPassOk').onclick = ok; $('#hPassIn').onkeydown = e => { if (e.key === 'Enter') ok(); };
+  setTimeout(() => $('#hPassIn')?.focus(), 250);
+}
 function closeHome() { $('#hSheet').classList.remove('on'); $('#hShade').classList.remove('on'); $('#hSheet').setAttribute('aria-hidden', 'true'); }
 function sumStory(k) {
   const s = digest?.stories?.[k]; if (!s) return;
@@ -888,7 +992,7 @@ function sumItem(id) {                                       // nút "Tóm tắt
   return sumHome('i' + id, i, [i], `data-open="${esc(id)}"`, `data-sumi="${esc(id)}"`);
 }
 async function sumHome(key, s, refs, openAttr, retryAttr) {
-  const sh = $('#hSheet'), out = $('#hOut');
+  const sh = $('#hSheet'), out = $('#hOut'); $('#hTitle').textContent = 'Ý chính · AI tóm tắt';
   sh.classList.add('on'); $('#hShade').classList.add('on'); sh.setAttribute('aria-hidden', 'false');
   const cands = refs.filter(r => byId(r.id)?.full ?? r.full);
   let ref = cands.find(r => store.get('ai:' + r.id, null)) || cands[0] || refs[0];
@@ -899,7 +1003,7 @@ async function sumHome(key, s, refs, openAttr, retryAttr) {
   if (done) return show(bulHtml(done));
   const url = data.cfg?.worker, pass = store.get('aiPass', '');
   if (!url) return show('<p>Chưa cài trạm tóm tắt (Cloudflare Worker).</p>');
-  if (!pass) return show(`<p>${esc(s.summary || '')}</p><p class="sh-note">Lần đầu dùng: mở một bài, bấm «Tóm tắt» và nhập mật khẩu trạm. Sau đó tóm tắt được ngay từ đây.</p>`);
+  if (!pass) return askHome(() => sumHome(key, s, refs, openAttr, retryAttr));
   show('<p class="loading">AI đang đọc bài…</p>');
   try {
     let a = null, why = '';
@@ -911,7 +1015,7 @@ async function sumHome(key, s, refs, openAttr, retryAttr) {
     const text = ((a.lead || '') + '\n' + [...doc.body.querySelectorAll('p,h2,h3,h4,li')].map(x => x.textContent.trim()).filter(Boolean).join('\n')).trim();
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Pass': pass }, body: JSON.stringify({ title: ref.title || s.title, text: text.slice(0, 16000) }) });
     const j = await r.json().catch(() => ({}));
-    if (r.status === 401) { store.set('aiPass', ''); return show('<p>Mật khẩu trạm chưa đúng. Mở một bài, bấm «Tóm tắt» để nhập lại.</p>'); }
+    if (r.status === 401) { store.set('aiPass', ''); return askHome(() => sumHome(key, s, refs, openAttr, retryAttr), 'Mật khẩu trạm chưa đúng, nhập lại:'); }
     if (!r.ok || !j.bullets?.length) throw new Error(j.error || 'HTTP ' + r.status);
     saveSum(ref.id, j.bullets);
     show(bulHtml(j.bullets) + `<p class="sh-note">${esc(j.model || '')}</p>`);
@@ -1017,9 +1121,11 @@ $('#askBar').addEventListener('submit', e => { e.preventDefault(); const v = $('
 if (window.visualViewport) {
   const vv = visualViewport;
   const fit = () => {
-    const sh = $('#aiSheet'), kb = Math.max(0, innerHeight - vv.height - vv.offsetTop);
-    sh.style.bottom = kb > 40 ? kb + 'px' : '';
-    sh.style.maxHeight = kb > 40 ? Math.round(vv.height * 0.85) + 'px' : '';
+    const kb = Math.max(0, innerHeight - vv.height - vv.offsetTop);
+    [$('#aiSheet'), $('#hSheet')].forEach(sh => {
+      sh.style.bottom = kb > 40 ? kb + 'px' : '';
+      sh.style.maxHeight = kb > 40 ? Math.round(vv.height * 0.85) + 'px' : '';
+    });
   };
   vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit);
 }
@@ -1059,6 +1165,7 @@ document.addEventListener('click', e => {
   const d = t.dataset;
   if (d.open || d.also || d.next) R.tried = null;
   if (d.sumi) return sumItem(d.sumi);
+  if (d.tri) return trTap(d.tri, d.k);
   if (d.pull) return pullOpen(d.pull);
   if (d.open) { closeHome(); return openArticle(d.open); }
   if (t.id === 'dgAgain') { stepDeck(1); return; }
@@ -1147,12 +1254,12 @@ digest = store.get('digest', null);
 if (cached?.items) { data = cached; if (!data.cats.includes(state.cat)) state.cat = data.cats[0]; renderAll(); }
 load();
 // Tự cập nhật app: có bản mới thì tải lại ngay, trừ khi đang đọc dở (khi đó chờ đóng bài hoặc rời app)
-const VER = 18;                                            // tăng cùng lúc với tên cache trong sw.js
+const VER = 19;                                            // tăng cùng lúc với tên cache trong sw.js
 $('#appVer').textContent = VER;
 if ('serviceWorker' in navigator) {
   const sw = navigator.serviceWorker, busy = () => R.el.classList.contains('open') || $('#hSheet').classList.contains('on') || $('#dispPop').classList.contains('on') || document.activeElement === $('#q');
   let had = !!sw.controller, due = false, reg = null;
-  const apply = () => { if (due && (document.hidden || !busy())) { due = false; location.reload(); } };
+  const apply = () => { if (due && ![...JOBS.values()].some(J => J.busy) && (document.hidden || !busy())) { due = false; location.reload(); } };
   sw.addEventListener('controllerchange', () => { if (had) { due = true; apply(); } had = true; });
   sw.register('sw.js', { updateViaCache: 'none' }).then(r => { reg = r; }).catch(() => {});
   document.addEventListener('visibilitychange', () => { if (!document.hidden) reg?.update().catch(() => {}); apply(); });
