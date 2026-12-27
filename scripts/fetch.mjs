@@ -162,14 +162,14 @@ async function main() {
     } catch { fails[i.id] = now; bad++; }
   });
   console.log(`Nội dung bài: tải mới ${ok}, lỗi/bỏ qua ${bad}, đã có ${have.size}`);
-  // Dọn cache cũ, chép bài cần dùng sang site/
+  // Dọn cache cũ, chép bài sang site/; bài vừa rời danh sách vẫn giữ thêm KEEP_DAYS ngày để mở từ tin chính hay từ app chưa làm mới không bị trống
   const keepIds = new Set(items.map(i => i.id)), ogImage = new Map();
   for (const f of await readdir(cacheDir)) {
     const id = f.replace('.json', '');
     const a = await readJson(new URL(f, cacheDir), null);
     if (!a || (!keepIds.has(id) && Date.parse(a.date) < now - KEEP_DAYS * 86400e3)) { await rm(new URL(f, cacheDir)); have.delete(id); continue; }
     if (a.image) ogImage.set(id, a.image);
-    if (keepIds.has(id)) await copyFile(new URL(f, cacheDir), new URL(f, outDir));
+    await copyFile(new URL(f, cacheDir), new URL(f, outDir));
   }
   for (const k in fails) if (fails[k] < now - KEEP_DAYS * 86400e3) delete fails[k];
   await writeFile(new URL('cache/fails.json', ROOT), JSON.stringify(fails));

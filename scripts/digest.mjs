@@ -237,7 +237,7 @@ async function main() {
     'Hãy đọc kỹ mục BÁO QUỐC TẾ: tin công nghệ, khoa học ở đó thường chỉ có một báo đưa, vẫn chọn nếu đáng chú ý, không đòi nhiều báo cùng đưa; bỏ bài quảng cáo, giảm giá, đánh giá sản phẩm, bài tổng kết hay ý kiến cá nhân. ' +
     'Gộp các bài cùng nói về một sự kiện (kể cả khác báo) vào một mục và liệt kê đủ id của chúng. ' +
     'Tin trong nước: ưu tiên tin được nhiều bài/nhiều báo đưa và có tác động lớn; người đọc quan tâm nhất tới Công nghệ, rồi Khoa học, Kinh doanh, Xã hội, Chính trị; tránh tin giải trí vụn vặt trừ khi thật nổi bật. ' +
-    'Chỉ dùng thông tin có trong danh sách, không suy đoán thêm. Viết trung tính, rõ ràng, tiếng Việt có dấu; bài tiếng Anh (CNBC, The Verge, Ars Technica, TechCrunch, ScienceDaily…) cũng tóm tắt bằng tiếng Việt. ' +
+    'Chỉ dùng thông tin có trong danh sách, không suy đoán thêm. Viết trung tính, rõ ràng, tiếng Việt có dấu; bài tiếng Anh (CNBC, Ars Technica, TechCrunch, ScienceDaily…) cũng tóm tắt bằng tiếng Việt. ' +
     `chu_de chọn đúng tên một nhóm trong: ${DCATS}.` + already;
   const shown = posted.map((s, i) => `T${i + 1} (${vnTime(s.first)}) ${s.title} — ${String(s.summary).slice(0, 140)}`).join('\n');
   const user = `Thời điểm: ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}\n\n` + (shown ? `TIN ĐÃ ĐĂNG:\n${shown}\n\n` : '') + `BÀI BÁO:\n${lines}`;

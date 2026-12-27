@@ -197,16 +197,6 @@
       ]
     },
     {
-      "name": "The Verge",
-      "quoc_te": true,
-      "feeds": [
-        {
-          "cat": "Công nghệ",
-          "url": "https://www.theverge.com/rss/index.xml"
-        }
-      ]
-    },
-    {
       "name": "Ars Technica",
       "quoc_te": true,
       "feeds": [
