@@ -45,10 +45,12 @@ async function startAria() {
     'listen-port': BT_PORT, 'dht-listen-port': BT_PORT, 'dht-file-path': path.join(DATA, 'dht.dat'), 'dht-file-path6': path.join(DATA, 'dht6.dat'),
     'seed-time': 0, 'max-concurrent-downloads': 3, 'bt-save-metadata': true, 'bt-load-saved-metadata': true,
     'file-allocation': 'none', 'disk-cache': '64M', 'quiet': true, 'stop-with-process': process.pid,
+    // Android không có /etc/resolv.conf, để hệ điều hành tự tra tên miền
+    ...(process.platform === 'android' && { 'async-dns': false }),
   }).map(([k, v]) => `${k}=${v}`).join('\n'), { mode: 0o600 });
   aria = spawn(process.env.ARIA2C || 'aria2c', ['--conf-path=' + conf], { stdio: ['ignore', 'ignore', 'inherit'] });
   aria.on('error', e => {
-    console.error(e.code === 'ENOENT' ? 'Chưa cài aria2 (macOS: brew install aria2, Ubuntu: apt install aria2, Windows: winget install aria2.aria2)' : e.message);
+    console.error(e.code === 'ENOENT' ? 'Chưa cài aria2 (Android: pkg install aria2, macOS: brew install aria2, Ubuntu: apt install aria2, Windows: winget install aria2.aria2)' : e.message);
     process.exit(1);
   });
   aria.on('exit', () => {
@@ -328,7 +330,7 @@ const server = http.createServer(async (req, res) => {
 for (const j of jobs) if (j.state === 'uploading') j.state = 'queued';
 for (const j of jobs) if (j.state === 'done') clean(j).catch(() => {});
 const openBrowser = url => {
-  const [cmd, ...args] = { darwin: ['open', url], win32: ['cmd', '/c', 'start', '', url] }[process.platform] || ['xdg-open', url];
+  const [cmd, ...args] = { android: ['termux-open-url', url], darwin: ['open', url], win32: ['cmd', '/c', 'start', '', url] }[process.platform] || ['xdg-open', url];
   spawn(cmd, args, { stdio: 'ignore' }).on('error', () => {});
 };
 // App đang chạy sẵn thì chỉ mở trình duyệt, không chạy bản thứ hai chung dữ liệu
@@ -340,7 +342,7 @@ if (await new Promise(r => { const s = net.connect(PORT, '127.0.0.1', () => { s.
 await startAria();
 server.listen(PORT, '127.0.0.1', () => {
   const url = `http://localhost:${PORT}`;
-  console.log(`App đang chạy ở ${url}. Đóng cửa sổ này là tắt app, lần sau mở lại sẽ tải tiếp.`);
+  console.log(`App đang chạy ở ${url}. Tắt app: bấm Ctrl+C. Lần sau mở lại sẽ chạy tiếp phần dở.`);
   if (process.argv.includes('--open')) openBrowser(url);
 });
 loop();
