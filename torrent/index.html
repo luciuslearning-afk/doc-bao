@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<title>Torrent lên Drive</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Torrent">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600&family=Dela+Gothic+One&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dfe8df,#0f1a16);--ink:light-dark(#10241d,#e3efe8);--soft:light-dark(#f3f7f1,#1b2a24);--dim:light-dark(#466056,#9db5aa);--hot:light-dark(#0a6847,#5fd6a2);--onhot:light-dark(#fff,#08130e);--bad:light-dark(#a8201a,#ff9187);--line:light-dark(#b4c6ba,#33483f)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Be Vietnam Pro",system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:calc(20px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(40px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+h1{font:400 30px/1.15 "Dela Gothic One","Be Vietnam Pro",sans-serif;margin:0 0 20px}
+h2{font-size:18px;line-height:1.3;margin:0}
+p{margin:0}a{color:var(--hot)}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:4px;padding:0 16px;background:var(--soft);cursor:pointer}
+button.go{background:var(--hot);color:var(--onhot);font-weight:600}
+button:disabled{opacity:.55;cursor:default}
+input,textarea{display:block;min-height:44px;border:2px solid var(--ink);border-radius:4px;background:var(--soft);padding:9px 12px;width:100%}
+textarea{resize:vertical;overflow-wrap:anywhere}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}[hidden]{display:none!important}
+form{display:grid;gap:12px}label{font-weight:600}
+section{margin-bottom:28px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dest{justify-content:space-between;gap:8px 16px;padding:12px 0;border-block:2px solid var(--ink);margin-bottom:20px}
+.dest div{flex:1 1 200px;overflow-wrap:anywhere}
+small,.dim{font-size:14px;color:var(--dim)}
+#err{color:var(--bad);font-weight:600;margin-bottom:16px;overflow-wrap:anywhere}
+ol{margin:0;padding-left:22px;display:grid;gap:6px}code{overflow-wrap:anywhere}
+#jobs{list-style:none;margin:0;padding:0}
+#jobs li{padding:16px 0;border-top:1px solid var(--line);display:grid;gap:8px}
+#jobs h2{font-size:16px;overflow-wrap:anywhere}
+.track{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.track span{height:8px;background:var(--line);border-radius:2px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--hot);transform-origin:0 0}
+.track b{font-weight:400;font-size:14px;color:var(--dim)}
+.st{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.st.bad{color:var(--bad)}
+.chk{display:flex;gap:10px;align-items:center;font-weight:400;min-height:44px}.chk input{width:20px;height:20px;min-height:0;flex:none;accent-color:var(--hot)}
+label.btn{display:inline-flex;align-items:center;min-height:44px;border-radius:4px;padding:0 16px;background:var(--soft);cursor:pointer;font-weight:400}
+label.btn:focus-within{outline:3px solid var(--hot);outline-offset:2px}
+</style></head><body><main>
+<h1>Torrent lên Drive</h1>
+<p id="err" role="alert" hidden></p>
+
+<section id="client" hidden><form>
+ <h2>Bước 1: nối app với Google</h2>
+ <ol>
+  <li>Vào <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener">Google Cloud, mục Clients</a>, chọn project có bật Google Drive API.</li>
+  <li>Bấm Create client, chọn loại <b>Desktop app</b>.</li>
+  <li>Chép Client ID và Client secret vào đây.</li>
+ </ol>
+ <label for="cid">Client ID</label><input id="cid" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="….apps.googleusercontent.com" required>
+ <label for="csec">Client secret</label><input id="csec" type="password" autocomplete="off" required>
+ <div class="row"><button class="go">Lưu</button><button type="button" class="back" hidden>Quay lại</button></div>
+</form></section>
+
+<section id="connect" hidden><form>
+ <h2>Bước 2: đăng nhập Google Drive</h2>
+ <p>Google sẽ báo app chưa được xác minh vì đây là app của riêng bạn. Bấm Advanced (Nâng cao) rồi đi tiếp, và nhớ tick quyền Google Drive.</p>
+ <div class="row"><button type="button" class="go" id="goauth">Kết nối Google Drive</button><button type="button" id="editclient">Sửa Client ID</button><button type="button" class="back" hidden>Quay lại</button></div>
+</form></section>
+
+<section id="folder" hidden><form>
+ <h2>Chọn folder trên Drive</h2>
+ <label for="link">Link folder</label>
+ <input id="link" autocomplete="off" inputmode="url" placeholder="https://drive.google.com/drive/folders/…" required>
+ <div class="row"><button class="go">Dùng folder này</button><button type="button" class="back" hidden>Quay lại</button></div>
+</form></section>
+
+<section id="app" hidden>
+ <div class="row dest"><div>Lưu vào <b id="fname"></b><br><small id="who"></small></div><div class="row" style="flex:0 1 auto"><button id="change">Đổi folder</button><button id="relog">Đổi tài khoản</button></div></div>
+ <form>
+  <label for="mag">Link magnet</label>
+  <textarea id="mag" rows="2" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="magnet:?xt=urn:btih:… (mỗi dòng một link)"></textarea>
+  <div class="row"><button class="go">Tải về rồi đẩy lên Drive</button><label class="btn">Chọn file .torrent<input type="file" id="file" multiple></label></div>
+  <label class="chk"><input type="checkbox" id="keep"> Giữ lại bản trong máy sau khi lên Drive</label>
+ </form>
+</section>
+<section id="list" hidden><ul id="jobs"></ul><p id="empty" class="dim">Chưa có torrent nào. Dán link magnet ở trên để bắt đầu.</p><p id="free" class="dim"></p></section>
+</main>
+<script>
+const $ = s => document.querySelector(s), nf = new Intl.NumberFormat('vi', { maximumFractionDigits: 1 });
+let S = null, force = null, timer;
+const size = n => { const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (n >= 1000 && i < 4) { n /= 1000; i++; } return nf.format(n) + ' ' + u[i]; };
+const left = s => s < 60 ? 'dưới 1 phút' : s < 3600 ? Math.round(s / 60) + ' phút' : s < 172800 ? nf.format(s / 3600) + ' giờ' : Math.round(s / 86400) + ' ngày';
+const say = t => { $('#err').hidden = !t; $('#err').textContent = t || ''; if (t) $('#err').scrollIntoView({ block: 'nearest' }); };
+
+async function api(name, data = {}) {
+  let r;
+  try { r = await fetch('/api/' + name, { method: 'POST', headers: { 'x-app': '1', 'content-type': 'application/json' }, body: JSON.stringify(data) }); }
+  catch { throw new Error('Không nối được tới app. Kiểm tra cửa sổ chạy app còn mở không.'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Lỗi ' + r.status);
+  return j;
+}
+function show(step) {
+  for (const id of ['client', 'connect', 'folder', 'app']) $('#' + id).hidden = id !== step;
+  $('#list').hidden = !(S?.jobs.length || step === 'app');
+}
+let lost = false;
+async function refresh() {
+  clearTimeout(timer);
+  try { S = await api('state'); if (lost) { lost = false; say(); } render(); }
+  catch (e) { lost = true; say(e.message); }
+  if (!document.hidden) timer = setTimeout(refresh, 1500);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+
+function render() {
+  const need = !S.hasClient ? 'client' : !S.connected ? 'connect' : !S.folder ? 'folder' : null;
+  if (need === 'client' || (force === 'folder' && !S.connected)) force = null;
+  show(force || need || 'app');
+  for (const b of document.querySelectorAll('.back')) b.hidden = !force;
+  $('#fname').textContent = S.folder?.name || '';
+  $('#who').textContent = S.email || '';
+  $('#keep').checked = S.keep;
+  $('#empty').hidden = !!S.jobs.length;
+  $('#free').textContent = 'Ổ đĩa còn trống ' + size(S.free) + '.';
+  const ul = $('#jobs'), old = new Map([...ul.children].map(li => [li.dataset.id, li]));
+  S.jobs.forEach((j, i) => {
+    const li = old.get(j.id) || row(j.id);
+    old.delete(j.id);
+    if (ul.children[i] !== li) ul.insertBefore(li, ul.children[i] || null);
+    fill(li, j);
+  });
+  for (const li of old.values()) li.remove();
+}
+function row(id) {
+  const li = document.createElement('li');
+  li.dataset.id = id;
+  li.innerHTML = '<h2></h2><div class="track"><b>Tải về</b><b>Lên Drive</b><span><i></i></span><span><i></i></span></div><p class="st"></p><div class="row"><button data-a="pause">Tạm dừng</button><button data-a="resume"></button><button data-a="remove"></button></div>';
+  return li;
+}
+function status(j) {
+  const eta = j.speed > 1000 ? ', còn ' + left((j.size - j.done) / j.speed) : '';
+  const part = `${size(j.done)} / ${size(j.size)}, ${size(j.speed)}/s${eta}`;
+  switch (j.state) {
+    case 'downloading': return j.checking ? 'Đang kiểm tra dữ liệu đã có trong máy' : j.meta ? `Đang tìm thông tin torrent, ${j.peers} máy đang nối` : `${part}, ${j.peers} máy đang nối`;
+    case 'paused': return 'Đang tạm dừng' + (j.size ? `, đã tải ${size(j.done)} / ${size(j.size)}` : '');
+    case 'queued': return S.connected ? 'Tải xong, đang chờ tới lượt lên Drive' : 'Tải xong, chờ bạn đăng nhập lại Google Drive';
+    case 'uploading': return j.note || part;
+    case 'done': return `Đã lên Drive, folder ${j.folder.name}, ${size(j.size)}` + (j.kept ? `. Bản trong máy: ${j.kept}` : '');
+    default: return j.error;
+  }
+}
+const put = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+function fill(li, j) {
+  put(li.querySelector('h2'), j.name);
+  const p = j.size ? j.done / j.size : 0, got = ['queued', 'uploading', 'done'].includes(j.state) ? 1 : p;
+  const up = j.state === 'done' ? 1 : j.state === 'uploading' ? (j.size ? p : 1) : 0;
+  [got, up].forEach((v, i) => { li.querySelectorAll('i')[i].style.transform = `scaleX(${v})`; });
+  const st = li.querySelector('.st');
+  put(st, status(j)); st.classList.toggle('bad', j.state === 'error');
+  const b = a => li.querySelector(`[data-a=${a}]`);
+  b('pause').hidden = j.state !== 'downloading';
+  b('resume').hidden = !['paused', 'error'].includes(j.state);
+  put(b('resume'), j.state === 'error' ? 'Thử lại' : 'Tải tiếp');
+  put(b('remove'), j.state === 'done' ? 'Xoá khỏi danh sách' : 'Huỷ');
+}
+$('#jobs').onclick = async e => {
+  const a = e.target.dataset?.a; if (!a) return;
+  const { id } = e.target.closest('li').dataset, j = S.jobs.find(j => j.id === id);
+  if (a === 'remove' && j && j.state !== 'done' && !confirm('Huỷ torrent này và xoá phần đã tải trong máy? File đã lên Drive vẫn giữ nguyên.')) return;
+  run(e.target, () => api(a, { id }));
+};
+
+async function run(btn, fn) {
+  if (btn) btn.disabled = true;
+  say();
+  try { await fn(); await refresh(); } catch (e) { say(e.message); }
+  if (btn) btn.disabled = false;
+}
+const form = (sec, fn) => { $(sec + ' form').onsubmit = e => { e.preventDefault(); run(e.submitter, fn); }; };
+form('#client', async () => { await api('client', { id: $('#cid').value, secret: $('#csec').value }); $('#csec').value = ''; force = null; });
+form('#folder', async () => { await api('folder', { link: $('#link').value }); $('#link').value = ''; force = null; });
+form('#app', async () => {
+  const all = $('#mag').value.split(/\s+/).filter(Boolean);
+  if (!all.length) throw new Error('Dán link magnet hoặc chọn file .torrent trước đã.');
+  while (all.length) { await api('add', { magnet: all[0] }); all.shift(); $('#mag').value = all.join('\n'); }
+});
+$('#file').onchange = e => run(null, async () => {
+  const files = [...e.target.files]; e.target.value = '';
+  for (const f of files) {
+    if (f.size > 16e6) throw new Error(`${f.name} quá lớn, không phải file .torrent.`);
+    const url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
+    await api('add', { name: f.name, torrent: url.slice(url.indexOf(',') + 1) });
+  }
+});
+$('#goauth').onclick = e => run(e.target, async () => { location.href = (await api('connect')).url; });
+$('#editclient').onclick = () => { force = 'client'; render(); };
+$('#keep').onchange = e => run(null, () => api('keep', { on: e.target.checked }));
+$('#change').onclick = () => { force = 'folder'; render(); $('#link').focus(); };
+$('#relog').onclick = () => { force = 'connect'; render(); };
+for (const b of document.querySelectorAll('.back')) b.onclick = () => { force = null; say(); render(); };
+if (location.hash.length > 1) { say(decodeURIComponent(location.hash.slice(1))); history.replaceState(null, '', '/'); }
+refresh();
+</script></body></html>
