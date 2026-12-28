@@ -96,7 +96,7 @@ main{max-width:1240px;margin:auto;padding:calc(18px + var(--t)) max(16px,env(saf
 }
 @media(min-width:900px) and (min-height:450px){#cont .pic{height:240px}#cont{min-height:240px;grid-template-columns:168px minmax(0,1fr)}}
 #dl{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;padding:12px 18px;border-radius:4px;background:#2b2229;text-align:center;font-variant-numeric:tabular-nums;pointer-events:none}
-#ft{flex-wrap:wrap}#ft .tg{flex:1 1 28%;padding:0 8px}#rd .tg[aria-pressed=true]{background:#ff6b81;color:#1d0b12;font-weight:600}#rd.locked .tg{display:none}
+#ft{flex-wrap:wrap}#ft .tg{flex:1 1 28%;padding:0 8px}@media(max-width:599.9px){#ft.four .tg{flex:1 1 20%;padding:0 2px;font-size:14px}}@media(max-width:350px){#ft.four .tg{font-size:12px}}#rd .tg[aria-pressed=true]{background:#ff6b81;color:#1d0b12;font-weight:600}#rd.locked .tg{display:none}
 @media(max-width:599.9px){#rd:not(.locked) #ft input{flex:1 1 60%}}
 @media(min-width:600px){#ft{flex-wrap:nowrap}#ft .tg{flex:none;padding:0 14px}}
 #bb{position:absolute;z-index:4;left:0;top:0;pointer-events:none;transform-origin:0 0;filter:drop-shadow(0 3px 14px #000b);transition:transform .16s ease-out}
@@ -123,7 +123,7 @@ main{max-width:1240px;margin:auto;padding:calc(18px + var(--t)) max(16px,env(saf
  <div id="dl" role="status" hidden></div>
  <div id="zoom" hidden><img alt="Trang phóng to"></div>
  <div class="hud" id="hd"><button id="back">← Tủ</button><span id="ttl"></span><a id="indrive" class="lk" target="_blank" rel="noopener">Mở trong Drive</a><button id="shift">Đổi cặp trang</button><select id="mode" aria-label="Kiểu đọc"><option value="v">Cuộn dọc</option><option value="rtl">Phải → trái</option><option value="ltr">Trái → phải</option></select></div>
- <div class="hud" id="ft"><button class="lk" id="prev">Trước</button><input type="range" id="seek" min="1" value="1" aria-label="Chọn trang"><span id="num"></span><button class="lk go" id="next">Sau</button><button class="tg" id="crop" aria-pressed="false">Cắt viền</button><button class="tg" id="fix" aria-pressed="false">Fix zoom</button><button class="tg" id="bub" aria-pressed="false">Bong bóng</button></div>
+ <div class="hud" id="ft"><button class="lk" id="prev">Trước</button><input type="range" id="seek" min="1" value="1" aria-label="Chọn trang"><span id="num"></span><button class="lk go" id="next">Sau</button><button class="tg" id="crop" aria-pressed="false">Cắt viền</button><button class="tg" id="fix" aria-pressed="false">Fix zoom</button><button class="tg" id="bub" aria-pressed="false">Bong bóng</button><button class="tg" id="nxt" aria-pressed="false" aria-label="Chạm để sang bong bóng kế tiếp" hidden>Kế tiếp</button></div>
  <canvas id="bb" hidden></canvas>
  <div id="bn" hidden><button id="bp" aria-label="Bong bóng trước"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button id="bm" aria-label="Phóng nhỏ hơn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><span id="bc" role="status"></span><button id="bz" aria-label="Phóng to hơn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button><button id="bx" aria-label="Đóng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
  <div id="zb" hidden><button id="zl"></button><span id="zn"></span><button id="zr"></button></div>
@@ -452,7 +452,7 @@ $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 $('mode').onchange=e=>{S.mode=e.target.value;saveS();if(B)layout()};
 const step=d=>{if(!B)return;if(zoomed)return flip(d);if(B.locked)return go(B.shown+d);if(vert())pages.scrollBy({top:d*pages.clientHeight*.85,behavior:'smooth'});else goSheet(Math.round(Math.abs(pages.scrollLeft)/pages.clientWidth)+d,true)};
 addEventListener('keydown',e=>{if($('rd').hidden||/INPUT|SELECT/.test(e.target.tagName))return;const r=S.mode==='rtl'?-1:1;
-  const mv=bbNow||chain?nav:step,f={ArrowRight:()=>mv(r),ArrowLeft:()=>mv(-r),ArrowDown:()=>mv(1),ArrowUp:()=>mv(-1),Escape:()=>bbNow||chain?closeBB():zoomed?quit():closeBook()}[e.key]||(e.key===' '&&e.target.tagName!=='BUTTON'?()=>mv(e.shiftKey?-1:1):null);if(f){e.preventDefault();f()}});
+  const mv=S.nx&&(bbNow||chain)?nav:step,f={ArrowRight:()=>mv(r),ArrowLeft:()=>mv(-r),ArrowDown:()=>mv(1),ArrowUp:()=>mv(-1),Escape:()=>bbNow||chain?closeBB():zoomed?quit():closeBook()}[e.key]||(e.key===' '&&e.target.tagName!=='BUTTON'?()=>mv(e.shiftKey?-1:1):null);if(f){e.preventDefault();f()}});
 
 /* chạm: giữa = hiện/ẩn thanh, hai bên = lật trang; chạm đúp hoặc chụm = phóng to */
 const Z=$('zoom'),zi=Z.firstElementChild;let z={s:1,x:0,y:0},g0=null,tap=0,zi_=0;
@@ -479,7 +479,7 @@ function unzoom(){closeBB();zt++;zui(false);zi.removeAttribute('src')}
 /* người đọc tự thoát phóng to: tắt luôn Fix zoom */
 function quit(){unzoom();if(S.fix){S.fix=false;saveS()}}
 const keepZ=()=>{if(z.s>=1.08&&Math.abs((S.fz||0)-z.s)>.01){S.fz=+z.s.toFixed(3);saveS()}};
-const toggles=()=>{$('crop').setAttribute('aria-pressed',!!S.crop);$('bub').setAttribute('aria-pressed',!!S.bub)};toggles();
+const toggles=()=>{$('crop').setAttribute('aria-pressed',!!S.crop);$('bub').setAttribute('aria-pressed',!!S.bub);$('nxt').setAttribute('aria-pressed',!!S.nx);$('nxt').hidden=!S.bub;$('ft').classList.toggle('four',!!S.bub)};toggles();
 $('fix').onclick=()=>{if(!B||B.locked)return;if(zoomed)return quit();S.fix=true;saveS();enter()};
 $('crop').onclick=()=>{if(!B)return;S.crop=!S.crop;saveS();toggles();B.imgs.forEach(f=>delete dims[f.id]);layout()};
 for(const[id,d,n]of[['zl','M15 5l-7 7 7 7',-1],['zr','M9 5l7 7-7 7',1]]){$(id).innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;$(id).onclick=()=>flip(S.mode==='rtl'?-n:n)}
@@ -490,24 +490,31 @@ $('rd').addEventListener('click',e=>{if(!B||B.locked||dragged||e.target.closest(
 /* ---- bong bóng thoại: AI chạy trên máy tìm khung (lib/ai), chạm khung nào thì chỉ khung đó nổi to lên, trang đứng yên ---- */
 let ai=null,aiBusy=false,aiN=0;const found=new Map,waiting={},bkey=f=>f.id+(S.crop?'|c':'');
 function bootAI(){
-  if(ai)return ai.p;const w=new Worker('lib/ai/worker.js?2',{type:'module'}),me=ai={w};
+  if(ai)return ai.p;const w=new Worker('lib/ai/worker.js?3',{type:'module'}),me=ai={w};
   me.p=new Promise((ok,no)=>{w.onmessage=({data:d})=>{if(d.ready)ok(w);else if(d.fail)no(d.fail);else{waiting[d.id]?.(d);delete waiting[d.id]}};w.onerror=()=>no('worker')});
   me.p.catch(()=>{w.terminate();if(ai===me)ai=null});return me.p}
 function tilesOf(im){
   const w=im.naturalWidth,h=im.naturalHeight,L=Math.min(w,h),N=448,at=n=>{if(n<=L*1.12)return[0];const k=Math.ceil((n-L)/(L*.75))+1;return Array.from({length:k},(_,i)=>Math.round(i*(n-L)/(k-1)))};
   const c=el('canvas',{width:N,height:N}),x=c.getContext('2d',{willReadFrequently:true}),out=[];x.imageSmoothingQuality='high';
   for(const ty of at(h))for(const tx of at(w)){const tw=w<=L*1.12?w:L,th=h<=L*1.12?h:L,k=N/Math.max(tw,th);x.fillStyle='#727272';x.fillRect(0,0,N,N);x.drawImage(im,tx,ty,tw,th,0,0,tw*k,th*k);out.push({x:tx,y:ty,w:tw,h:th,k,buf:x.getImageData(0,0,N,N).data.buffer})}
-  let gray=null;if(h/w<2.5){const W=320,H=Math.round(W*h/w);c.width=W;c.height=H;x.imageSmoothingQuality='high';x.drawImage(im,0,0,W,H);const d=x.getImageData(0,0,W,H).data,g=new Uint8Array(W*H);for(let i=0;i<g.length;i++)g[i]=(d[i*4]*77+d[i*4+1]*150+d[i*4+2]*29)>>8;gray={w:W,h:H,buf:g.buffer}}
-  c.width=0;return{w,h,tiles:out,gray}}
+  c.width=0;return out}
+/* ảnh cả trang cho phần tìm khung tranh */
+function pageOf(im){
+  const w=im.naturalWidth,h=im.naturalHeight;if(h/w>=2.5)return null;const k=(w>h*1.15?960:704)/Math.max(w,h),W=Math.ceil(w*k/32)*32,H=Math.ceil(h*k/32)*32,c=el('canvas',{width:W,height:H}),x=c.getContext('2d',{willReadFrequently:true});
+  x.imageSmoothingQuality='high';x.fillStyle='#727272';x.fillRect(0,0,W,H);x.drawImage(im,0,0,w*k,h*k);const buf=x.getImageData(0,0,W,H).data.buffer;c.width=0;return{w:W,h:H,k,buf}}
+const ready=i=>{const f=found.get(bkey(B.imgs[i]));return!!f&&(!S.nx||!!f.seq)},ask=(w,m,t)=>new Promise(ok=>{const id=++aiN;waiting[id]=ok;w.postMessage({id,...m},t||[])});
 /* tìm sẵn cho trang đang đọc rồi vài trang kế, mỗi lần một trang */
 async function prep(){
-  if(!S.bub||aiBusy||!B||B.locked)return;const b=B,i=[cur,cur+1,cur+2,cur+3,cur-1].find(i=>b.state[i]?.im&&!found.has(bkey(b.imgs[i])));if(i===undefined)return;
+  if(!S.bub||aiBusy||!B||B.locked)return;const b=B,i=[cur,cur+1,cur+2,cur+3,cur-1].find(i=>b.state[i]?.im&&!ready(i));if(i===undefined)return;
   aiBusy=true;const key=bkey(b.imgs[i]);
-  try{const w=await bootAI(),im=b.state[i].im;if(im&&S.bub){const m=tilesOf(im),id=++aiN;const{boxes,seq,error}=await new Promise(ok=>{waiting[id]=ok;w.postMessage({id,...m},[...m.tiles.map(t=>t.buf),...m.gray?[m.gray.buf]:[]])});if(error)throw 0;if(found.size>400)found.clear();if(key===bkey(b.imgs[i]))found.set(key,{boxes,seq})}}
+  try{const w=await bootAI(),im=b.state[i].im;if(im&&S.bub){const old=found.get(key)?.boxes,tiles=old?[]:tilesOf(im),page=S.nx?pageOf(im):null;const{boxes,seq,noPanel,error}=await ask(w,{w:im.naturalWidth,h:im.naturalHeight,tiles,boxes:old,page,next:!!S.nx},[...tiles.map(t=>t.buf),...page?[page.buf]:[]]);if(error)throw 0;if(found.size>400)found.clear();if(key===bkey(b.imgs[i]))found.set(key,{boxes,seq});if(noPanel)noNext();if(bbNow)bar()}}
   catch{S.bub=false;saveS();toggles();say('Máy này chưa chạy được phần tìm bong bóng. Kiểm tra mạng rồi bật lại.');setTimeout(()=>say(''),4000)}
   aiBusy=false;prep()}
+function noNext(){S.nx=false;saveS();toggles();closeBB();say('Chưa tải được AI tìm khung tranh. Kiểm tra mạng rồi bật lại Kế tiếp.');setTimeout(()=>say(''),4000)}
+$('nxt').onclick=async()=>{S.nx=!S.nx;saveS();toggles();closeBB();if(!S.nx)return;const t=setTimeout(()=>say('Đang tải AI tìm khung tranh (khoảng 9 MB, chỉ lần đầu)…'),250);
+  try{const{error}=await ask(await bootAI(),{load:1});clearTimeout(t);if(!S.nx)return;if(error)return noNext();say('Mở một bong bóng, rồi chạm tiếp để sang bong bóng kế');setTimeout(()=>say(''),3200)}catch{clearTimeout(t);return noNext()}prep()};
 $('bub').onclick=async()=>{S.bub=!S.bub;saveS();toggles();closeBB();if(!S.bub)return;if(!ai)say('Đang tải AI (khoảng 10 MB, chỉ lần đầu)…');
-  try{await bootAI();say('Chạm vào bong bóng để phóng to, chạm tiếp để sang bong bóng kế');setTimeout(()=>say(''),3200)}catch{}prep()};
+  try{await bootAI();say('Chạm vào bong bóng để phóng to');setTimeout(()=>say(''),2200)}catch{}prep()};
 /* ảnh nằm dưới ngón tay: vị trí và tỉ lệ thật trên màn hình */
 function place(i){
   let im,l,t,k;if(zoomed){if(i!==zi_)return null;im=zi;const W=Z.clientWidth,H=Z.clientHeight,q=Math.min(W/im.naturalWidth,H/im.naturalHeight);k=q*z.s;l=z.x+(W-im.naturalWidth*q)/2*z.s;t=z.y+(H-im.naturalHeight*q)/2*z.s}
@@ -518,7 +525,7 @@ const area=b=>(b[2]-b[0])*(b[3]-b[1]);
 function pick(u){const l=(found.get(bkey(B.imgs[u.i]))?.boxes||[]).filter(b=>u.x>=b[0]&&u.x<=b[2]&&u.y>=b[1]&&u.y<=b[3]),of=c=>l.filter(b=>b[5]===c).sort((a,b)=>area(a)-area(b))[0];return of(0)||of(1)||of(2)}
 /* bbNow = bong bóng đang nổi {i: trang, b: khung}. chain = vừa hết bong bóng nên đã sang trang i, chờ chạm để đọc tiếp */
 let bbNow=null,chain=null,bt=0,mute=0;
-const seqOf=i=>{const f=found.get(bkey(B.imgs[i]));return f?(f.seq[S.mode==='ltr'?'ltr':'rtl']||[]).map(k=>f.boxes[k]):[]},pagesOf=i=>zoomed||vert()?[i]:B.sheets[B.at[i]];
+const seqOf=i=>{const f=found.get(bkey(B.imgs[i]));return f?.seq?(f.seq[S.mode==='ltr'?'ltr':'rtl']||[]).map(k=>f.boxes[k]):[]},pagesOf=i=>zoomed||vert()?[i]:B.sheets[B.at[i]];
 /* mức phóng: S.bz = số lần, trống = tự động (to vừa đủ đọc, tuỳ bong bóng) */
 const times=v=>String(v).replace('.',',')+'×';let bcT=0;
 function zoomBB(d){
@@ -526,15 +533,20 @@ function zoomBB(d){
   const u=place(bbNow.i);if(!u)return;popBB(u,bbNow.b,true,true);clearTimeout(bcT);if(!S.bz||bbNow.s<S.bz-.05){$('bc').textContent=S.bz?times(S.bz)+' · hết cỡ màn hình':'Tự động';bcT=setTimeout(()=>bbNow&&bar(),1400)}}
 function closeBB(){bt++;if(bbNow||chain){bbNow=chain=null;$('bb').hidden=true;bar()}}
 function bar(){clearTimeout(bcT);
-  const on=!!(bbNow||chain);$('bn').hidden=!on;RD.classList.toggle('bb',on);if(!on)return;$('bp').hidden=$('bm').hidden=$('bz').hidden=!bbNow;if(!bbNow)return void($('bc').textContent='Chạm để đọc tiếp');
+  const on=!!(bbNow||chain);$('bn').hidden=!on;RD.classList.toggle('bb',on);if(!on)return;$('bp').hidden=!bbNow||!S.nx;$('bm').hidden=$('bz').hidden=!bbNow;if(!bbNow)return void($('bc').textContent='Chạm để đọc tiếp');if(!S.nx)return void($('bc').textContent=S.bz?times(S.bz):'Tự động');if(!ready(bbNow.i)){$('bp').disabled=true;return void($('bc').textContent='…')}
   const L=seqOf(bbNow.i),k=L.indexOf(bbNow.b),sh=pagesOf(bbNow.i);$('bc').textContent=(k<0?'–':k+1)+' / '+L.length+(S.bz?' · '+times(S.bz):'');$('bp').disabled=k===0&&!sh.slice(0,sh.indexOf(bbNow.i)).some(i=>seqOf(i).length)}
 /* mở một bong bóng; chỉ dời trang khi bong bóng nằm ngoài màn hình */
 function popAt(i,b){
   let u=place(i);if(!u)return closeBB();const W=RD.clientWidth,H=RD.clientHeight,x=u.l+(b[0]+b[2])/2*u.k,y=u.t+(b[1]+b[3])/2*u.k,ox=x<W*.04||x>W*.96,oy=y<H*.05||y>H*.92;
   if(ox||oy){if(zoomed){if(ox)z.x+=W/2-x;if(oy)z.y+=H/2-y;put()}else if(vert()&&oy){mute=performance.now()+300;pages.scrollTop+=y-H/2}u=place(i)}
   chain=null;bt++;popBB(u,b,true)}
-function nav(d){
-  if(!bbNow)return d>0?startAt(pagesOf(chain.i)):(closeBB(),step(-1));const{i,b}=bbNow,L=seqOf(i),k=L.indexOf(b),sh=pagesOf(i);
+/* chờ tới khi tìm xong các trang này; false = bị ngắt hoặc quá lâu */
+async function until(is){
+  if(is.every(ready))return true;const my=++bt,b=B,late=performance.now()+15000;prep();say('Đang tìm khung tranh…');
+  while(my===bt&&B===b&&S.bub&&S.nx&&!is.every(ready)&&performance.now()<late)await new Promise(r=>setTimeout(r,80));if(S.bub&&S.nx&&(my===bt||!bbNow&&!chain))say('');
+  return my===bt&&B===b&&S.bub&&S.nx&&is.every(ready)}
+async function nav(d){
+  if(!bbNow)return d>0?startAt(pagesOf(chain.i)):(closeBB(),step(-1));const n0=bbNow;if(!ready(n0.i)&&(!await until([n0.i])||bbNow!==n0))return;const{i,b}=n0,L=seqOf(i),k=L.indexOf(b),sh=pagesOf(i);
   if(k<0&&L.length){const D=q=>Math.hypot(q[0]+q[2]-b[0]-b[2],q[1]+q[3]-b[1]-b[3]);return popAt(i,L.reduce((m,q)=>D(q)<D(m)?q:m))}
   if(L[k+d])return popAt(i,L[k+d]);
   if(d>0){const rest=sh.slice(sh.indexOf(i)+1);return rest.length?startAt(rest):turn(i)}
@@ -543,12 +555,14 @@ function nav(d){
 function turn(i){const n=pagesOf(i).slice(-1)[0]+1;closeBB();if(zoomed)flip(1);else go(n,true);if(n<B.imgs.length){chain={i:n};RD.classList.add('quiet');bar()}}
 /* bong bóng đầu tiên trong các trang này; trang chưa tìm xong thì chờ */
 async function startAt(is){
-  const my=++bt,b=B,late=performance.now()+9000,wait=()=>is.some(i=>!found.has(bkey(b.imgs[i])));
   if(chain&&!zoomed){mute=performance.now()+300;go(chain.i)}
-  if(wait()){prep();say('Đang tìm bong bóng…');while(my===bt&&B===b&&S.bub&&wait()&&performance.now()<late)await new Promise(r=>setTimeout(r,80));if(S.bub)say('');if(my!==bt||B!==b||!S.bub||wait())return}
+  if(!await until(is))return;
   for(const i of is){const L=seqOf(i);if(L.length)return popAt(i,L[0])}turn(is[is.length-1])}
-/* true = đã xử lý cú chạm. Đang mở thì chạm đâu cũng là sang bong bóng kế */
-function tapBB(x,y){if(bbNow||chain){nav(1);return true}const u=under(x,y),b=u&&pick(u);return!!b&&popBB(u,b)}
+/* true = đã xử lý cú chạm. Bật Kế tiếp: đang mở thì chạm đâu cũng sang bong bóng kế. Tắt: chạm lại để đóng, chạm bong bóng khác thì mở bong bóng đó */
+function tapBB(x,y){
+  if(S.nx&&(bbNow||chain)){nav(1);return true}
+  const was=bbNow;if(was){const r=$('bb').getBoundingClientRect();closeBB();if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)return true}
+  const u=under(x,y),b=u&&pick(u);return!!b&&b!==was?.b&&popBB(u,b)||!!was}
 $('bp').onclick=()=>nav(-1);$('bx').onclick=closeBB;$('bm').onclick=()=>zoomBB(-1);$('bz').onclick=()=>zoomBB(1);
 /* hình dáng bong bóng: loang từ giữa ra phần nền sáng (hoặc tối), lấp chữ bên trong, nới ra để giữ nét viền; không ra hình thì null */
 function shape(src,w,h){

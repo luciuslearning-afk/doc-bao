@@ -24,32 +24,49 @@ const over = (a, b) => {
   const A = (a[2] - a[0]) * (a[3] - a[1]), B = (b[2] - b[0]) * (b[3] - b[1]);
   return [i / (A + B - i + 1e-6), i / (Math.min(A, B) + 1e-6)];
 };
-/* thứ tự đọc: cắt trang dọc theo khe giữa các khung tranh (khe có thể nghiêng), hàng trên trước, trong hàng thì theo chiều đọc; trong một khung thì gần góc bắt đầu trước.
-   g = ảnh xám w x h, B = khung [x0,y0,x1,y1] cùng tỉ lệ; trả về thứ tự các chỉ số */
-function readOrder(g,w,h,B,rtl){
-  const cx=B.map(b=>(b[0]+b[2])/2),cy=B.map(b=>(b[1]+b[3])/2),out=[];
-  const skip=new Uint8Array(w*h);for(const b of B)for(let y=Math.max(0,b[1]|0);y<Math.min(h,b[3]);y++)skip.fill(1,y*w+Math.max(0,b[0]|0),y*w+Math.min(w,Math.ceil(b[2])));
-  const at=(l,v)=>l[0]+l[1]*v;   // đường thẳng: giá trị tại 0 và độ nghiêng
-  /* đường cắt tốt nhất: hor = cắt ngang */
-  function cut(R,ids,hor){
-    const [p0,p1,q0,q1]=hor?[R.t,R.b,R.l,R.r]:[R.l,R.r,R.t,R.b],Q=hor?w:h,P=hor?h:w,m=(at(q0,P/2)+at(q1,P/2))/2,lo=at(p0,m),hi=at(p1,m),gap=P*.05,smax=hor?.2:.36,st=hor?.02:.03;let best=null;
-    for(let a=Math.ceil(lo+gap);a<hi-gap;a++)for(let s=-smax;s<=smax+1e-9;s+=st){
-      const c=[a-s*m,s],from=Math.max(0,at(q0,a)),to=Math.min(Q-1,at(q1,a)),n=Math.max(12,Math.min(70,(to-from)/2|0));let wh=0,bl=0,no=0,bad=0;const lim=n*.05;
-      for(let k=0;k<=n;k++){const q=from+(to-from)*k/n,p=Math.round(at(c,q));if(p<=at(p0,q)||p>=at(p1,q)||p<0||p>=P){bad=1e9;break}const i=hor?p*w+(q|0):(q|0)*w+p;if(skip[i]){no++;continue}const v=g[i];if(v>=222)wh++;else if(v<=34)bl++;if(k+1-no-Math.max(wh,bl)>lim){bad=1e9;break}}
-      if(bad||no>n*.5)continue;
-      let x=0;for(const i of ids)x+=(hor?cy[i]:cx[i])<at(c,hor?cx[i]:cy[i]);const sep=x>0&&x<ids.length;
-      let hit=0;for(const i of ids){const u=hor?[B[i][1],B[i][3],cx[i]]:[B[i][0],B[i][2],cy[i]],v=at(c,u[2]);if(v>u[0]&&v<u[1])hit+=Math.min(v-u[0],u[1]-v)/(u[1]-u[0])}
-      const score=(sep?1:0)-hit*1.5-no/n*.6-Math.abs(s)*.4-(n+1-no-Math.max(wh,bl))/n;
-      if(!best||score>best.score)best={c,score}}
-    return best&&best.c}
-  (function go(R,ids,d){
-    if(ids.length<2)return void out.push(...ids);
-    if(d<14)for(const hor of[true,false]){const c=cut(R,ids,hor);if(!c)continue;const f=ids.filter(i=>(hor?cy[i]:cx[i])<at(c,hor?cx[i]:cy[i])),s=ids.filter(i=>!f.includes(i));
-      const A=hor?{...R,b:c}:{...R,r:c},C=hor?{...R,t:c}:{...R,l:c};if(hor||!rtl){go(A,f,d+1);go(C,s,d+1)}else{go(C,s,d+1);go(A,f,d+1)}return}
-    const X=rtl?Math.max(...ids.map(i=>B[i][2])):Math.min(...ids.map(i=>B[i][0])),Y=Math.min(...ids.map(i=>B[i][1])),D=i=>Math.hypot(rtl?X-B[i][2]:B[i][0]-X,B[i][1]-Y);
-    out.push(...ids.sort((a,b)=>D(a)-D(b)))
-  })({l:[0,0],r:[w,0],t:[0,0],b:[h,0]},B.map((_,i)=>i),0);
+/* tìm khung tranh. page = ảnh RGBA cạnh chia hết cho 32, k = tỉ lệ so với trang gốc */
+let pan = null;
+const panel = () => pan ??= file('panel.onnx').then(b => ort.InferenceSession.create(new Uint8Array(b), { executionProviders: ['wasm'] })).catch(e => { pan = null; throw e; });
+async function panels({ w, h, k, buf }) {
+  const s = await panel(), u = new Uint8ClampedArray(buf), n = w * h, f = new Float32Array(3 * n), P = [];
+  for (let i = 0; i < n; i++) { f[i] = (u[i * 4 + 2] - 103.53) / 57.375; f[n + i] = (u[i * 4 + 1] - 116.28) / 57.12; f[2 * n + i] = (u[i * 4] - 123.675) / 58.395; }
+  const o = await s.run({ input: new ort.Tensor('float32', f, [1, 3, h, w]) });
+  [8, 16, 32].forEach((st, l) => {
+    const [, , H, W] = o['c' + l].dims, c = o['c' + l].data, d = o['r' + l].data, m = H * W;
+    for (let i = 0; i < m; i++) { const p = 1 / (1 + Math.exp(-c[m + i])); if (p < .35) continue; const x = i % W * st, y = (i / W | 0) * st; P.push([(x - d[i]) / k, (y - d[m + i]) / k, (x + d[2 * m + i]) / k, (y + d[3 * m + i]) / k, p]); }
+  });
+  return tidyPanels(P);
+}
+/* bỏ khung thừa: trùng khung chắc hơn, trùm lên các khung khác, hoặc điểm thấp mà phần lớn đã nằm trong khung khác. P = [x0,y0,x1,y1,điểm] */
+function tidyPanels(P){
+  const ar=b=>(b[2]-b[0])*(b[3]-b[1]),X=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1])),K=[];
+  for(const b of[...P].sort((a,b)=>b[4]-a[4])){
+    let on=0,cover=0,ok=true;for(const q of K){const x=X(b,q);if(x/(ar(b)+ar(q)-x)>.5){ok=false;break}on+=x;if(x/ar(q)>.8)cover+=ar(q)}
+    if(ok&&!(cover>ar(b)*.5)&&!(on>ar(b)*.45&&b[4]<.7))K.push(b)}
+  return K}
+/* two = bề ngang ảnh nếu là ảnh chụp cả hai trang sách: đọc hết một trang rồi mới sang trang kia.
+   xếp các khung tranh: cắt thành hàng (trên trước), không cắt được thì cắt thành cột (theo chiều đọc). Khung nghiêng hơi lấn nhau vẫn được */
+function orderPanels(P,rtl,two){
+  const inside=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]))/((a[2]-a[0])*(a[3]-a[1])+1e-6),ar=b=>(b[2]-b[0])*(b[3]-b[1]);
+  const kid=new Map;P.forEach((a,i)=>{let m=-1;P.forEach((b,j)=>{if(i!==j&&ar(b)>ar(a)*1.3&&inside(a,b)>.8&&(m<0||ar(b)<ar(P[m])))m=j});if(m>=0)kid.set(i,m)});
+  const best=(ids,a,b)=>{let r=null;for(const e of ids.flatMap(i=>[P[i][a],P[i][b]])){let c=0,n=0;for(const i of ids){const lo=P[i][a],hi=P[i][b],f=Math.min(1,Math.max(0,(e-lo)/(hi-lo)));c=Math.max(c,Math.min(f,1-f));if(f>=.5)n++}if(n&&n<ids.length&&(!r||c<r.c-1e-6))r={c,e}}return r};
+  const out=[],put=i=>{const k=[...kid].filter(([,m])=>m===i).map(([c])=>c),A=[],Z=[];for(const c of k){const p=P[i],x=((P[c][0]+P[c][2])/2-p[0])/(p[2]-p[0]),y=((P[c][1]+P[c][3])/2-p[1])/(p[3]-p[1]);((rtl?1-x:x)+y<.8?A:Z).push(c)}
+    const s=(a,b)=>P[a][1]-P[b][1];A.sort(s).forEach(put);out.push(i);Z.sort(s).forEach(put)};
+  (function go(ids){
+    if(ids.length<2)return void ids.forEach(put);
+    const h=best(ids,1,3),v=best(ids,0,2);let hor=null;if(two&&v&&v.c<=.08&&Math.abs(v.e/two-.5)<.07)hor=false;else for(const t of[.06,.12,.2,.3,.51]){if(h&&h.c<=t){hor=true;break}if(v&&v.c<=t){hor=false;break}}
+    if(hor===null)return void ids.sort((a,b)=>P[a][1]-P[b][1]).forEach(put);
+    const e=hor?h.e:v.e,a=hor?1:0,b=hor?3:2,f=ids.filter(i=>(e-P[i][a])/(P[i][b]-P[i][a])>=.5),s=ids.filter(i=>!f.includes(i));
+    if(hor||!rtl){go(f);go(s)}else{go(s);go(f)}
+  })(P.map((_,i)=>i).filter(i=>!kid.has(i)));
   return out}
+/* thứ tự bong bóng: khung nào chứa nhiều nhất thì thuộc khung đó (bằng nhau thì khung nhỏ), hết khung này mới sang khung kế */
+function orderBubbles(B,P,rtl,two){
+  const po=orderPanels(P,rtl,two),rank=[];po.forEach((p,k)=>rank[p]=k);const ar=b=>(b[2]-b[0])*(b[3]-b[1]);
+  const own=B.map(b=>{let m=-1,s=0;P.forEach((p,j)=>{const o=Math.max(0,Math.min(b[2],p[2])-Math.max(b[0],p[0]))*Math.max(0,Math.min(b[3],p[3])-Math.max(b[1],p[1]))/ar(b),v=o>.9?2-ar(p)/1e9:o;if(o>.05&&v>s){s=v;m=j}});
+    if(m<0){let d=1e9;const x=(b[0]+b[2])/2,y=(b[1]+b[3])/2;P.forEach((p,j)=>{const q=Math.hypot(Math.max(p[0]-x,0,x-p[2]),Math.max(p[1]-y,0,y-p[3]));if(q<d){d=q;m=j}})}return m});
+  const g=new Map;own.forEach((p,i)=>g.set(p,[...g.get(p)||[],i]));
+  return[...g.keys()].sort((a,b)=>rank[a]-rank[b]).flatMap(p=>{const l=g.get(p),X=rtl?Math.max(...l.map(i=>B[i][2])):Math.min(...l.map(i=>B[i][0])),Y=Math.min(...l.map(i=>B[i][1])),D=i=>Math.hypot(rtl?X-B[i][2]:B[i][0]-X,B[i][1]-Y);return l.sort((a,b)=>D(a)-D(b))})}
 /* khung nào đáng nhảy tới: bong bóng, chữ mà AI không thấy viền bong bóng, và lời dẫn đủ lớn; bỏ khung trùng nhau, số trang */
 function worth(K, w, h) {
   const A = b => (b[2] - b[0]) * (b[3] - b[1]) / (w * h), inn = (a, b) => over(a, b)[1];
@@ -60,16 +77,19 @@ function worth(K, w, h) {
   for (const b of K.filter(b => b[5] === 1 && A(b) > .001).concat(K.filter(b => b[5] === 2 && A(b) > .0035 && b[4] > .45))) if (out.every(o => inn(o, b) < .5)) out.push(b);
   return out;
 }
-function sequence(K, w, h, gray) {
+function sequence(K, w, h, P) {
   const L = worth(K, w, h), id = L.map(b => K.indexOf(b));
-  if (!gray) { const o = L.map((_, i) => i).sort((a, b) => L[a][1] + L[a][3] - L[b][1] - L[b][3]).map(i => id[i]); return { rtl: o, ltr: o }; }   // dải cuộn dài: từ trên xuống
-  const kx = gray.w / w, ky = gray.h / h, B = L.map(b => [b[0] * kx, b[1] * ky, b[2] * kx, b[3] * ky]), g = new Uint8Array(gray.buf);
-  return { rtl: readOrder(g, gray.w, gray.h, B, true).map(i => id[i]), ltr: readOrder(g, gray.w, gray.h, B, false).map(i => id[i]) };
+  if (!P) { const o = L.map((_, i) => i).sort((a, b) => L[a][1] + L[a][3] - L[b][1] - L[b][3]).map(i => id[i]); return { rtl: o, ltr: o }; }   // dải cuộn dài: từ trên xuống
+  if (!P.length) P = [[0, 0, w, h, 1]];
+  const two = w > h * 1.15 ? w : 0;
+  return { rtl: orderBubbles(L, P, true, two).map(i => id[i]), ltr: orderBubbles(L, P, false, two).map(i => id[i]) };
 }
-onmessage = async ({ data: { id, w, h, tiles, gray } }) => {
+/* next = cần thứ tự đọc; boxes = khung đã tìm từ trước thì khỏi tìm lại; load = chỉ tải sẵn mô hình khung tranh */
+onmessage = async ({ data: { id, w, h, tiles, boxes, page, next, load } }) => {
+  if (load) return panel().then(() => postMessage({ id }), e => postMessage({ id, error: String(e?.message || e) }));
   try {
     const s = await ready, all = [];
-    for (const t of tiles) {
+    for (const t of boxes ? [] : tiles) {
       const u = new Uint8ClampedArray(t.buf), f = new Float32Array(3 * N * N);
       for (let i = 0, n = N * N; i < n; i++) { f[i] = u[i * 4 + 2]; f[n + i] = u[i * 4 + 1]; f[2 * n + i] = u[i * 4]; }
       const o = (await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', f, [1, 3, N, N]) }))[s.outputNames[0]].data;
@@ -82,8 +102,11 @@ onmessage = async ({ data: { id, w, h, tiles, gray } }) => {
       }
     }
     all.sort((a, b) => a[6] - b[6] || b[4] - a[4]);   // khung bị cắt ở mép mảnh xét sau cùng
-    const keep = [];
+    const keep = boxes || [];
+    if (!boxes)
     for (const b of all) if (keep.every(k => { if (k[5] !== b[5]) return true; const [i, m] = over(k, b); return i < .45 && m < (b[6] ? .6 : .85); })) keep.push(b);
-    postMessage({ id, boxes: keep, seq: sequence(keep, w, h, gray) });
-  } catch (e) { postMessage({ id, boxes: [], seq: {}, error: String(e?.message || e) }); }
+    let seq = null, noPanel = false;
+    if (next) try { seq = sequence(keep, w, h, page && await panels(page)); } catch { noPanel = true; }
+    postMessage({ id, boxes: keep, seq, noPanel });
+  } catch (e) { postMessage({ id, error: String(e?.message || e) }); }
 };

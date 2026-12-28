@@ -1,4 +1,6 @@
 ort.mjs, ort.wasm: ONNX Runtime Web 1.31.1 (npm onnxruntime-web), Copyright (c) Microsoft Corporation, MIT License, https://github.com/microsoft/onnxruntime
 bubble.onnx: Ascon bubble detector (YOLOX-tiny, int8), Apache License 2.0, https://huggingface.co/drmzero/ascon-bubble (file gốc: ascon-bubble-tiny-int8.onnx, không sửa)
+panel.onnx: tìm khung tranh, RTMDet (OpenMMLab), Apache License 2.0, https://huggingface.co/fumetodev/rtmdet-manga-layout-onnx
+  Đã sửa từ rtmdet-manga-layout-960.onnx: bỏ phần mặt nạ và phần lọc khung ở cuối, cho đổi cỡ ảnh vào, nén trọng số xuống 8/16 bit.
 
 Toàn văn giấy phép: LICENSE-MIT.txt, LICENSE-APACHE.txt
