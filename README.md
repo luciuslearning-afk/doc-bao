@@ -48,6 +48,8 @@ Trang có `noindex` để không bị Google đưa vào kết quả tìm kiếm;
 
 Web app đọc truyện từ một folder Google Drive riêng tư, đăng tại `/doc-bao/manga/`. App gọi thẳng Drive API từ trình duyệt với quyền chỉ xem; tiến độ đọc và ảnh lưu tạm nằm trên máy.
 
+Truyện có thể là folder ảnh hoặc file nén. CBZ/ZIP đọc từng trang, không tải cả file; CBR/RAR, CB7/7Z, CBT/TAR (kể cả .tar.gz, .bz2, .xz) phải tải cả file rồi giải nén trên máy bằng 7-Zip (`site/manga/lib/`, lấy từ gói npm `7z-wasm` 1.2.0, giấy phép LGPL + unRAR).
+
 Cần một OAuth Client ID (làm 1 lần tại console.cloud.google.com):
 
 1. Tạo project, bật **Google Drive API**.

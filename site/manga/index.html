@@ -3,7 +3,7 @@
 <title>Tủ manga</title>
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: https://*.googleusercontent.com; connect-src https://www.googleapis.com; manifest-src 'self'; frame-src https://drive.google.com https://accounts.google.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: https://*.googleusercontent.com; connect-src https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; frame-src https://drive.google.com https://accounts.google.com; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Tủ manga">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -38,7 +38,7 @@ main{max-width:1240px;margin:auto;padding:calc(18px + var(--t)) max(16px,env(saf
 </section>
 <section id="setup" hidden>
  <div class="burst"><h1>Tủ manga</h1></div>
- <p>Dán link folder Google Drive chứa truyện. Mỗi truyện là một folder con, bên trong là các trang 001.jpg, 002.jpg…</p>
+ <p>Dán link folder Google Drive chứa truyện. Mỗi truyện là một folder con chứa các trang 001.jpg, 002.jpg…, hoặc một file nén CBZ, CBR, CB7, CBT, ZIP, RAR, 7Z, TAR.</p>
  <form id="form"><label for="link">Link folder</label><input id="link" autocomplete="off" inputmode="url" placeholder="https://drive.google.com/drive/folders/…"><button class="go">Mở tủ truyện</button><button type="button" id="cancel" hidden>Quay lại</button><button type="button" id="switch">Đổi tài khoản Google</button></form>
  <p id="formerr" role="alert"></p>
 </section>
@@ -95,10 +95,12 @@ main{max-width:1240px;margin:auto;padding:calc(18px + var(--t)) max(16px,env(saf
  #num{min-width:92px}
 }
 @media(min-width:900px) and (min-height:450px){#cont .pic{height:240px}#cont{min-height:240px;grid-template-columns:168px minmax(0,1fr)}}
+#dl{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;padding:12px 18px;border-radius:4px;background:#2b2229;text-align:center;font-variant-numeric:tabular-nums;pointer-events:none}
 #zoom{position:absolute;inset:0;background:#0c0a0d;z-index:2;touch-action:none;overflow:hidden}#zoom img{width:100%;height:100%;object-fit:contain;transform-origin:0 0;-webkit-user-drag:none}
 </style>
 <div id="rd" hidden role="dialog" aria-label="Trình đọc">
  <div id="pages" tabindex="0"></div>
+ <div id="dl" role="status" hidden></div>
  <div id="zoom" hidden><img alt="Trang phóng to"></div>
  <div class="hud" id="hd"><button id="back">← Tủ</button><span id="ttl"></span><a id="indrive" class="lk" target="_blank" rel="noopener">Mở trong Drive</a><button id="shift">Đổi cặp trang</button><select id="mode" aria-label="Kiểu đọc"><option value="v">Cuộn dọc</option><option value="rtl">Phải → trái</option><option value="ltr">Trái → phải</option></select></div>
  <div class="hud" id="ft"><button class="lk" id="prev">Trước</button><input type="range" id="seek" min="1" value="1" aria-label="Chọn trang"><span id="num"></span><button class="lk go" id="next">Sau</button></div>
@@ -149,14 +151,14 @@ let leaving=false;
 function renew(){
   if(leaving)return new Promise(()=>{});
   if(!navigator.onLine)throw{code:'net'};
-  if(B){save();ls('resume',JSON.stringify({id:B.id,title:B.title,up:B.up}))}
+  if(B){save();ls('resume',JSON.stringify({id:B.id,title:B.title,up:B.up,arc:B.arc,size:B.size}))}
   if(ls('in')&&Date.now()-(+ls('silent')||0)>6e4){leaving=true;login('none');return new Promise(()=>{})}
   askLogin('Phiên Google đã hết hạn. Hãy đăng nhập lại.');throw{code:'auth'}}
-async function api(path,params){
+async function api(path,params,range,signal){
   for(let n=0;;n++){
     const t=token_();if(!t)return renew();
-    let r;try{r=await fetch('https://www.googleapis.com/drive/v3/'+path+'?'+new URLSearchParams(params),{headers:{Authorization:'Bearer '+t}})}
-    catch{if(n<2){await wait(600*(n+1));continue}throw{code:'net'}}
+    let r;try{r=await fetch('https://www.googleapis.com/drive/v3/'+path+'?'+new URLSearchParams(params),{headers:{Authorization:'Bearer '+t,...(range&&{Range:'bytes='+range})},...(range&&{cache:'no-store'}),signal})}
+    catch{if(signal?.aborted)throw{skip:1};if(n<2){await wait(600*(n+1));continue}throw{code:'net'}}
     if(r.ok)return r;
     if(r.status===401){if(token_()===t)ls('tok',null);continue}
     const e=(await r.json().catch(()=>({}))).error||{},why=e.errors?.[0]?.reason||'';
@@ -166,24 +168,92 @@ async function api(path,params){
 const why=e=>({auth:'Phiên Google đã hết hạn. Hãy đăng nhập lại.',
   net:'Không có mạng. Kiểm tra kết nối rồi thử lại.',
   locked:'Chủ file đã tắt quyền tải xuống.',
+  pass:'File nén này có mật khẩu, app chưa mở được.',
+  bad:'Không giải nén được. File có thể bị hỏng hoặc dùng kiểu nén lạ.',
+  changed:'File trên Drive đã thay đổi. Về tủ, bấm Làm mới rồi mở lại.',
+  big:'File này quá lớn để giải nén trên máy. Hãy đổi sang CBZ/ZIP, app sẽ đọc từng trang mà không cần tải cả file.',
   api_off:'Dự án Google Cloud chưa bật Google Drive API. Bật lên, đợi vài phút rồi thử lại.',
   not_found:'Không tìm thấy trên Drive, hoặc tài khoản Google này không có quyền xem.',
   rate_limited:'Drive đang giới hạn tốc độ. Đợi một chút rồi thử lại.',
   server_unavailable:'Google Drive chưa phản hồi. Thử lại sau ít giây.',
   tool_error:'Drive từ chối yêu cầu: '+String(e?.message||'').slice(0,160)}[e?.code]||'Không tải được từ Drive. '+String(e?.message||'').slice(0,160));
-const lists={};
+const lists={},known={};
+const ARC=/\.(cb[ztr7]|zip|rar|7z|tgz|tar(\.(gz|bz2|xz))?)$/i,PIC=/\.(jpe?g|png|webp|gif|avif|bmp)$/i;
+const learn=v=>{v.arcs.forEach(a=>known[a.id]=a);return v};
 function list(id,fresh){if(lists[id]&&!fresh)return lists[id];
-  const p=(async()=>{if(!fresh){const c=await cget('l4:'+id);if(c&&Date.now()-c.t<36e5)return c.v}
+  const p=(async()=>{if(!fresh){const c=await cget('l5:'+id);if(c&&Date.now()-c.t<36e5)return learn(c.v)}
     const m=new Map;let tok;
-    do{const o=await(await api('files',{q:`'${id}' in parents and trashed=false`,fields:'nextPageToken,files(id,name,mimeType,shortcutDetails,capabilities/canDownload,modifiedTime,thumbnailLink,imageMediaMetadata(width,height,rotation))',pageSize:1000,supportsAllDrives:true,includeItemsFromAllDrives:true,...(tok&&{pageToken:tok})})).json();
-      (o.files||[]).forEach(x=>{const s=x.shortcutDetails,g=x.imageMediaMetadata||{},i=s?.targetId||x.id;m.set(i,{id:i,title:x.name||'',mime:s?.targetMimeType||x.mimeType||'',mod:Date.parse(x.modifiedTime)||0,thumb:x.thumbnailLink||'',ratio:g.width&&g.height?(g.rotation%2?g.height+'/'+g.width:g.width+'/'+g.height):'',locked:!s&&x.capabilities?.canDownload===false})});tok=o.nextPageToken}while(tok);
-    const all=[...m.values()].sort(byName),v={dirs:all.filter(x=>x.mime===FOLDER),imgs:all.filter(x=>x.mime.startsWith('image/')||/\.(jpe?g|png|webp|gif)$/i.test(x.title))};
-    if(all.length)cput('l4:'+id,{v});return v})();
+    do{const o=await(await api('files',{q:`'${id}' in parents and trashed=false`,fields:'nextPageToken,files(id,name,mimeType,size,shortcutDetails,capabilities/canDownload,modifiedTime,thumbnailLink,imageMediaMetadata(width,height,rotation))',pageSize:1000,supportsAllDrives:true,includeItemsFromAllDrives:true,...(tok&&{pageToken:tok})})).json();
+      (o.files||[]).forEach(x=>{const s=x.shortcutDetails,g=x.imageMediaMetadata||{},i=s?.targetId||x.id;m.set(i,{id:i,title:x.name||'',mime:s?.targetMimeType||x.mimeType||'',size:+x.size||0,mod:Date.parse(x.modifiedTime)||0,thumb:x.thumbnailLink||'',ratio:g.width&&g.height?(g.rotation%2?g.height+'/'+g.width:g.width+'/'+g.height):'',locked:!s&&x.capabilities?.canDownload===false})});tok=o.nextPageToken}while(tok);
+    const all=[...m.values()].sort(byName),v={dirs:all.filter(x=>x.mime===FOLDER),imgs:all.filter(x=>x.mime.startsWith('image/')||PIC.test(x.title)),arcs:all.filter(x=>x.mime!==FOLDER&&ARC.test(x.title)).map(x=>({...x,title:x.title.replace(ARC,''),arc:x.title.match(ARC)[1].toUpperCase()}))};
+    if(all.length)cput('l5:'+id,{v});return learn(v)})();
   lists[id]=p;p.catch(()=>{if(lists[id]===p)delete lists[id]});return p}
 const sniff=u=>u[0]===0xff&&u[1]===0xd8?'image/jpeg':u[0]===0x89&&u[1]===0x50?'image/png':u[0]===0x47&&u[1]===0x49?'image/gif':u[0]===0x52&&u[8]===0x57?'image/webp':'';
+/* ---- file nén: CBZ/ZIP đọc từng trang bằng cách tải đúng đoạn cần; loại khác phải tải cả file rồi giải nén trên máy ---- */
+const say=t=>{$('dl').hidden=!t;$('dl').textContent=t||''},mb=n=>n<1048576?Math.max(1,Math.round(n/1024))+' KB':(n/1048576).toFixed(n<1e7?1:0).replace('.',',')+' MB';
+async function part(a,from,to){const r=await api('files/'+a.id,{alt:'media',supportsAllDrives:true},from+'-'+(to-1)),u=new Uint8Array(await r.arrayBuffer());return r.status===206?u:u.slice(from,to)}
+const nameOf=(u,utf)=>{try{return new TextDecoder('utf-8',{fatal:!utf}).decode(u)}catch{return new TextDecoder('shift_jis').decode(u)}};
+const usable=n=>PIC.test(n)&&!/(^|\/)(__MACOSX\/|\.)/.test(n);
+async function zipPages(a){
+  const tn=Math.min(a.size,131072),t0=a.size-tn,t=await part(a,t0,a.size),v=new DataView(t.buffer,t.byteOffset,t.length);
+  let e=t.length-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;if(e<0)return null;
+  let len=v.getUint32(e+12,true),off=v.getUint32(e+16,true),shift=0;
+  if(off===0xffffffff||len===0xffffffff||v.getUint16(e+10,true)===0xffff){if(e<20||v.getUint32(e-20,true)!==0x07064b50)return null;
+    const at=Number(v.getBigUint64(e-12,true)),q=new DataView((await part(a,at,at+56)).buffer);len=Number(q.getBigUint64(40,true));off=Number(q.getBigUint64(48,true))}
+  else{shift=t0+e-len-off;if(shift<0)return null}
+  const c0=off+shift,c=c0>=t0?t.subarray(c0-t0,c0-t0+len):await part(a,c0,c0+len),d=new DataView(c.buffer,c.byteOffset,c.length),out=[];
+  for(let p=0;p+46<=c.length&&d.getUint32(p,true)===0x02014b50;){
+    const fl=d.getUint16(p+8,true),m=d.getUint16(p+10,true),nl=d.getUint16(p+28,true),xl=d.getUint16(p+30,true);let cs=d.getUint32(p+20,true),us=d.getUint32(p+24,true),lo=d.getUint32(p+42,true);
+    const name=nameOf(c.subarray(p+46,p+46+nl),fl&2048);
+    for(let x=p+46+nl,end=x+xl;x+4<=end;){const id=d.getUint16(x,true),sz=d.getUint16(x+2,true);if(id===1){let y=x+4;if(us===0xffffffff){us=0;y+=8}if(cs===0xffffffff){cs=Number(d.getBigUint64(y,true));y+=8}if(lo===0xffffffff)lo=Number(d.getBigUint64(y,true))}x+=4+sz}
+    if(usable(name)&&cs){if(fl&1)throw{code:'pass'};if(m!==0&&m!==8)return null;out.push({title:name,z:[lo+shift,cs,m,30+nl+xl]})}
+    p+=46+nl+xl+d.getUint16(p+32,true)}
+  return out}
+async function zipPage(f){
+  const a={id:f.arc,size:f.asize},[at,cs,m,hd]=f.z;let u=await part(a,at,Math.min(a.size,at+hd+cs+256));
+  if(u.length<30||u[0]!==0x50||u[1]!==0x4b||u[2]!==3)throw{code:'changed'};
+  const s=30+u[26]+u[27]*256+u[28]+u[29]*256;u=s+cs<=u.length?u.slice(s,s+cs):await part(a,at+s,at+s+cs);
+  return m?new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()):u}
+async function untar(b){
+  const m=new Map;let long='';const txt=u=>nameOf(u.subarray(0,(u.indexOf(0)+1||u.length+1)-1));
+  for(let p=0;p+512<=b.size;){const h=new Uint8Array(await b.slice(p,p+512).arrayBuffer());if(!h[0])break;
+    const n=h[124]&128?h.subarray(128,136).reduce((s,x)=>s*256+x,0):parseInt(txt(h.subarray(124,136)).trim()||'0',8),ty=String.fromCharCode(h[156]||48),d=b.slice(p+512,p+512+n);if(!(n>=0))throw{code:'bad'};
+    if(ty==='L')long=txt(new Uint8Array(await d.arrayBuffer()));
+    else if(ty==='x')long=(await d.text()).match(/\d+ path=(.*)\n/)?.[1]||'';
+    else if(ty!=='g'){const pre=h[257]===117?txt(h.subarray(345,500)):'',name=long||(pre?pre+'/':'')+txt(h.subarray(0,100));long='';if((ty==='0'||ty==='7')&&n)m.set(name,d)}
+    p+=512+Math.ceil(n/512)*512}
+  return m}
+const seven=b=>new Promise((ok,no)=>{const w=new Worker('lib/unpack.js'),m=new Map,end=f=>{w.terminate();f()};
+  w.onerror=()=>end(()=>no({code:'bad'}));w.onmessage=({data:d})=>{if(d.name)m.set(d.name,new Blob([d.buf]));else end(()=>m.size?ok(m):no({code:d.pass?'pass':'bad'}))};w.postMessage(b)});
+async function unpack(b){
+  const h=new Uint8Array(await b.slice(0,512).arrayBuffer()),isTar=u=>u[257]===117&&u[258]===115&&u[259]===116;
+  if(isTar(h))return untar(b);
+  if(h[0]===0x1f&&h[1]===0x8b){try{return await untar(await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).blob())}catch{throw{code:'bad'}}}
+  const m=await seven(b),one=[...m];return one.length===1&&/\.tar$|^a~?$/i.test(one[0][0])?untar(one[0][1]):m}
+/* cả file đã giải nén của truyện đang đọc; giữ 3 file gốc gần nhất trên máy để mở lại không phải tải */
+let W=null;
+const dropW=()=>{W?.ac.abort();W=null;say('')};
+function whole(a){
+  const key=a.id+'@'+a.size;if(W?.key===key)return W.p;dropW();if(a.size>6e8)return Promise.reject({code:'big'});
+  const w=W={key,ac:new AbortController},tell=t=>{if(W===w)say(t)};
+  w.p=(async()=>{let c=await cget('r:'+a.id),b=c?.size===a.size&&c.blob;
+    if(!b){tell('Đang tải file…');const r=await api('files/'+a.id,{alt:'media',supportsAllDrives:true},null,w.ac.signal),rd=r.body.getReader(),ch=[];let n=0;
+      try{for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);n+=value.length;tell(`Đang tải ${mb(n)} / ${mb(a.size)}`)}}catch{throw w.ac.signal.aborted?{skip:1}:{code:'net'}}
+      b=new Blob(ch);await cput('r:'+a.id,{blob:b,size:a.size});pruneRaw()}
+    tell('Đang giải nén…');const m=await unpack(b);for(const k of[...m.keys()])if(!usable(k))m.delete(k);tell('');return m})();
+  w.p.catch(()=>{if(W===w){W=null;say('')}});return w.p}
+const pruneRaw=async()=>{const d=await idb;if(!d)return;try{const s=d.transaction('c','readwrite').objectStore('c'),l=[];s.openCursor(IDBKeyRange.bound('r:','r;')).onsuccess=e=>{const c=e.target.result;if(c){l.push([c.value.t,c.primaryKey]);c.continue()}else l.sort((x,y)=>y[0]-x[0]).slice(3).forEach(x=>s.delete(x[1]))}}catch{}};
+/* danh sách trang trong file nén; peek = chỉ xem thử để làm bìa, không tải cả file */
+async function arcPages(a,peek){
+  if(!a.size)a.size=+(await(await api('files/'+a.id,{fields:'size',supportsAllDrives:true})).json()).size||0;
+  const c=await cget('a:'+a.id);if(c?.size===a.size)return c.v;if(a.locked)throw{code:'locked'};if(!a.size)return[];
+  const h=await part(a,0,Math.min(4,a.size));let v=h[0]===0x50&&h[1]===0x4b?await zipPages(a):null;
+  if(!v){if(peek)return null;v=[...(await whole(a)).keys()].map(title=>({title}))}
+  v=v.sort(byName).map((f,i)=>({...f,id:a.id+'@'+a.size+'#'+i,mime:'',arc:a.id,asize:a.size}));if(v.length)cput('a:'+a.id,{v,size:a.size});return v}
+async function arcImg(f){if(f.z)return zipPage(f);const b=(await whole({id:f.arc,size:f.asize})).get(f.title);if(!b)throw{code:'changed'};return new Uint8Array(await b.arrayBuffer())}
 async function fetchImg(f){const c=await cget('i:'+f.id);if(c?.buf)return new Blob([c.buf],{type:c.mime});
-  const u=new Uint8Array(await(await api('files/'+f.id,{alt:'media',supportsAllDrives:true})).arrayBuffer());
-  const mime=sniff(u)||(f.mime.startsWith('image/')?f.mime:'');if(!mime||u.length<50)throw{message:'File này không phải ảnh đọc được.'};
+  const u=f.arc?await arcImg(f):new Uint8Array(await(await api('files/'+f.id,{alt:'media',supportsAllDrives:true})).arrayBuffer());
+  const mime=sniff(u)||(f.mime.startsWith('image/')?f.mime:'')||(/\.(avif|bmp)$/i.exec(f.title)||[])[0]?.toLowerCase().replace('.','image/');if(!mime||u.length<50)throw{message:'File này không phải ảnh đọc được.'};
   cput('i:'+f.id,{buf:u.buffer,mime});return new Blob([u],{type:mime})}
 /* hàng đợi: tối đa 4 lượt tải, trang gần chỗ đang đọc đi trước */
 const Q=[];let run=0;
@@ -194,24 +264,33 @@ const queue=(fn,pr)=>new Promise((ok,no)=>{Q.push({fn,pr,ok,no});pump()});
 let items=[],parent=null,covers=new Map,gen=0;
 const show=id=>{for(const k of['auth','setup','lib'])$(k).hidden=k!==id};
 function note(t,retry){const m=$('msg');m.hidden=!t;m.replaceChildren();if(!t)return;m.append(el('p',{textContent:t}));if(retry)m.append(el('button',{className:'go',textContent:'Thử lại',onclick:retry}))}
+const kids=l=>[...l.dirs,...l.arcs].sort(byName);
+/* folder có file nén: ảnh lẻ (từ 2 tấm) thành một mục riêng, 1 tấm coi như ảnh bìa */
+const shelf=(l,x)=>[...(l.arcs.length&&l.imgs.length>1?[{id:x.id,title:'Ảnh rời trong folder',pics:true}]:[]),...kids(l)];
+async function thumb(b,id,o){
+  const src=URL.createObjectURL(b),im=new Image;im.src=src;await im.decode();
+  const w=Math.min(420,im.naturalWidth),cv=el('canvas',{width:w,height:Math.round(w*Math.min(im.naturalHeight/im.naturalWidth,1.6))});
+  cv.getContext('2d').drawImage(im,0,0,w,w*im.naturalHeight/im.naturalWidth);URL.revokeObjectURL(src);
+  const t=await new Promise(r=>cv.toBlob(r,'image/jpeg',.82));o.url=URL.createObjectURL(t);cput('c:'+id,{buf:await t.arrayBuffer(),n:o.n,dirs:o.dirs});return o}
 async function cover(id){
   if(covers.has(id))return covers.get(id);
   const p=(async()=>{const c=await cget('c:'+id);if(c?.buf)return{url:URL.createObjectURL(new Blob([c.buf],{type:'image/jpeg'})),n:c.n,dirs:c.dirs};
-    const l=await list(id);let f=l.imgs[0];if(!f&&l.dirs[0])f=(await list(l.dirs[0].id)).imgs[0];
-    const o={url:'',n:l.imgs.length,dirs:l.imgs.length?0:l.dirs.length};if(!f)return o;
+    const a=known[id];
+    if(a){if(a.locked)return{url:'',locked:1};const v=await arcPages(a,true);if(!v||!v.length||!v[0].z)return{url:'',tag:a.arc,n:v?.length||0,info:v&&!v.length?'Không có ảnh':a.arc+' · '+mb(a.size)};
+      return thumb(await fetchImg(v[0]),id,{n:v.length,dirs:0})}
+    const l=await list(id),k=kids(l);let f=l.imgs[0],z=l.arcs[0];if(!f&&l.dirs[0]){const s=await list(l.dirs[0].id);f=s.imgs[0];z=s.arcs[0]||z}
+    const o={url:'',n:l.imgs.length,dirs:l.imgs.length&&!l.arcs.length||k.length===1&&l.arcs.length?0:k.length};
+    if(!f&&z){const c=await cover(z.id);return{...c,n:o.dirs?0:c.n,dirs:o.dirs}}if(!f)return o;
     if(f.locked)return{...o,locked:1,thumb:f.thumb};let b;try{b=await fetchImg(f)}catch(e){if(e?.code==='locked')return{...o,locked:1,thumb:f.thumb};throw e}
-    const src=URL.createObjectURL(b),im=new Image;im.src=src;await im.decode();
-    const w=Math.min(420,im.naturalWidth),cv=el('canvas',{width:w,height:Math.round(w*Math.min(im.naturalHeight/im.naturalWidth,1.6))});
-    cv.getContext('2d').drawImage(im,0,0,w,w*im.naturalHeight/im.naturalWidth);URL.revokeObjectURL(src);
-    const t=await new Promise(r=>cv.toBlob(r,'image/jpeg',.82));o.url=URL.createObjectURL(t);cput('c:'+id,{buf:await t.arrayBuffer(),n:o.n,dirs:o.dirs});return o})();
+    return thumb(b,id,o)})();
   covers.set(id,p);p.catch(()=>covers.delete(id));return p}
 const onscreen=new Set;
 const io=new IntersectionObserver(es=>es.forEach(e=>{const c=e.target;if(!e.isIntersecting){onscreen.delete(c);return}onscreen.add(c);if(c.dataset.on)return;c.dataset.on=1;
   queue(()=>cover(c.dataset.id),()=>!c.isConnected||!$('rd').hidden?Infinity:onscreen.has(c)?1:5).then(o=>fill(c,o)).catch(x=>{delete c.dataset.on;if(!x?.skip)c.querySelector('small').textContent='Chưa tải được bìa'})}),{rootMargin:'300px'});
 /* truyện bị khoá tải: dùng ảnh thu nhỏ Drive cấp sẵn (cỡ mặc định) làm bìa, không có thì ghi "Chỉ xem" */
 function lockPic(pic,o){const t=()=>pic.replaceChildren(el('span',{className:'lock',textContent:'Chỉ xem'}));if(o.thumb)pic.replaceChildren(el('img',{src:o.thumb,alt:'',onerror:t}));else t()}
-function fill(c,o){const pic=c.querySelector('.pic');if(o.url)pic.replaceChildren(el('img',{src:o.url,alt:''}));else if(o.locked)lockPic(pic,o);
-  const s=c.querySelector('small');if(!s.dataset.p)s.textContent=o.dirs?o.dirs+' chương':o.n?o.n+' trang':'Chưa có ảnh'}
+function fill(c,o){const pic=c.querySelector('.pic');if(o.url)pic.replaceChildren(el('img',{src:o.url,alt:''}));else if(o.locked)lockPic(pic,o);else if(o.tag)pic.replaceChildren(el('span',{className:'lock',textContent:o.tag}));
+  const s=c.querySelector('small');if(!s.dataset.p)s.textContent=o.dirs?o.dirs+' chương':o.info&&!o.n?o.info:o.n?o.n+' trang':o.locked?'Chỉ xem':'Chưa có ảnh'}
 /* tiến độ của một truyện: của chính nó hoặc chương đọc gần nhất trong nó */
 const prog=id=>P[id]||Object.values(P).filter(p=>p.up===id).sort((a,b)=>b.t-a.t)[0];
 function draw(){
@@ -225,22 +304,24 @@ function draw(){
   if(items.length&&!a.length)$('grid').append(el('p',{textContent:'Không có truyện nào khớp.'}));
   const last=Object.values(P).filter(p=>p.root===S.root).sort((a,b)=>b.t-a.t)[0],k=$('cont');k.hidden=!last||!!parent||!!q;
   if(last&&!k.hidden){k.querySelector('h2').textContent=last.upTitle?last.upTitle+' – '+last.title:last.title;k.querySelector('b').textContent=`Đọc tiếp trang ${last.i+1}/${last.n}`;
-    k.onclick=()=>openBook(last,last.up?{id:last.up,title:last.upTitle}:null);const g=k.querySelector('.pic');if(g.dataset.id!==last.id){g.dataset.id=last.id;g.replaceChildren();queue(()=>cover(last.id),()=>0).then(o=>{if(g.dataset.id!==last.id)return;if(o.url)g.replaceChildren(el('img',{src:o.url,alt:''}));else if(o.locked)lockPic(g,o)}).catch(()=>{delete g.dataset.id})}}
+    k.onclick=()=>openBook(last,last.up?{id:last.up,title:last.upTitle}:null);const g=k.querySelector('.pic');if(last.arc)known[last.id]??={id:last.id,title:last.title,arc:last.arc,size:last.size};if(g.dataset.id!==last.id){g.dataset.id=last.id;g.replaceChildren();queue(()=>cover(last.id),()=>0).then(o=>{if(g.dataset.id!==last.id)return;if(o.url)g.replaceChildren(el('img',{src:o.url,alt:''}));else if(o.locked)lockPic(g,o);else if(o.tag)g.replaceChildren(el('span',{className:'lock',textContent:o.tag}))}).catch(()=>{delete g.dataset.id})}}
 }
 async function start(fresh){
   const g=++gen;parent=null;if(!S.root){show('setup');return}show('lib');items=[];draw();note('Đang mở folder trên Drive…');
   try{const l=await list(S.root,fresh);if(g!==gen)return;
-    items=[...(l.imgs.length?[{id:S.root,title:S.rootName||'Truyện trong folder này'}]:[]),...l.dirs];
+    items=[...(l.imgs.length>(l.arcs.length?1:0)?[{id:S.root,title:l.arcs.length?'Ảnh rời trong folder':S.rootName||'Truyện trong folder này'}]:[]),...kids(l)];
     note(items.length?'':'Không thấy truyện nào trong folder này. Kiểm tra link và tài khoản Google đang đăng nhập, rồi thử lại.',items.length?null:()=>start(true));draw();
     if(!S.rootName)api('files/'+S.root,{fields:'name',supportsAllDrives:true}).then(r=>r.json()).then(o=>{const n=o.name;if(n&&g===gen){S.rootName=n;saveS();if(!parent)draw()}}).catch(()=>{});
   }catch(e){if(g===gen)note(why(e),()=>start(true))}
 }
 async function openItem(x){
+  if(x.arc||x.pics)return openBook(x,parent);
   const g=++gen;note('Đang mở '+x.title+'…');
   try{const l=await list(x.id);if(g!==gen)return;note('');
-    if(l.imgs.length||x.id===S.root)openBook(x,parent);
-    else if(l.dirs.length){parent=x;items=l.dirs;$('q').value='';draw();scrollTo(0,0)}
-    else note('Folder "'+x.title+'" chưa có ảnh nào.',()=>{delete lists[x.id];openItem(x)});
+    const k=shelf(l,x);if(l.imgs.length&&!l.arcs.length||x.id===S.root)openBook(x,parent);
+    else if(k.length===1&&k[0].arc)openBook(k[0],{id:x.id,title:x.title});
+    else if(k.length){parent=x;items=k;$('q').value='';draw();scrollTo(0,0)}
+    else note('Folder "'+x.title+'" chưa có ảnh hay file truyện nào.',()=>{delete lists[x.id];openItem(x)});
   }catch(e){if(g===gen)note(why(e),()=>openItem(x))}
 }
 $('form').onsubmit=e=>{e.preventDefault();const v=$('link').value.trim(),m=v.match(/folders\/([\w-]{10,})/)||v.match(/[?&]id=([\w-]{10,})/)||v.match(/^([\w-]{20,})$/);
@@ -250,19 +331,23 @@ $('change').onclick=()=>{$('cancel').hidden=false;$('link').value='';show('setup
 $('cancel').onclick=()=>show('lib');
 $('switch').onclick=()=>{for(const k of['tok','in','hint'])ls(k,null);askLogin()};
 $('aform').onsubmit=e=>{e.preventDefault();if(!cid()){const v=$('cid').value.trim();if(!/^[\w-]+\.apps\.googleusercontent\.com$/.test(v)){$('autherr').textContent='Client ID có dạng 1234-abc.apps.googleusercontent.com';return}ls('cid',v)}login('select_account')};
-$('reload').onclick=()=>{for(const k in lists)delete lists[k];covers.clear();const up=parent;if(up){const g=++gen;note('Đang làm mới…');list(up.id,true).then(l=>{if(g!==gen)return;items=l.dirs;note('');draw()},e=>g===gen&&note(why(e),()=>$('reload').click()))}else start(true)};
+$('reload').onclick=()=>{for(const k in lists)delete lists[k];covers.clear();const up=parent;if(up){const g=++gen;note('Đang làm mới…');list(up.id,true).then(l=>{if(g!==gen)return;items=shelf(l,up);note('');draw()},e=>g===gen&&note(why(e),()=>$('reload').click()))}else start(true)};
 $('up').onclick=()=>start();$('q').oninput=draw;$('sort').onchange=e=>{S.sort=e.target.value;saveS();draw()};
 
 /* ---- trình đọc ---- */
 const pages=$('pages');let B=null,cur=0,token=0,tm,zoomed=false;const dims={};
 async function openBook(x,up){
-  const my=++token;B=null;$('rd').hidden=false;$('rd').classList.remove('quiet');document.body.style.overflow='hidden';if(location.hash!=='#doc')location.hash='doc';
+  const my=++token;B=null;if(!x.arc||W&&!W.key.startsWith(x.id+'@'))dropW();$('rd').hidden=false;$('rd').classList.remove('quiet');document.body.style.overflow='hidden';if(location.hash!=='#doc')location.hash='doc';
   $('ttl').textContent=x.title;$('num').textContent='';$('rd').classList.remove('locked');pages.className='';pages.replaceChildren(el('p',{textContent:'Đang mở…',style:'padding:90px 16px;text-align:center'}));
-  try{const l=await list(x.id),sib=up?(await list(up.id)).dirs:[];if(my!==token)return;if(!l.imgs.length)throw{message:'Folder chưa có ảnh nào.'};
-    B={id:x.id,title:x.title,up,imgs:l.imgs,next:sib[sib.findIndex(s=>s.id===x.id)+1]||null,state:l.imgs.map(()=>({})),locked:l.imgs.some(f=>f.locked)};
+  try{const a=x.arc?known[x.id]??={id:x.id,title:x.title,arc:x.arc,size:x.size}:null,l=a?{imgs:await arcPages(a)}:await list(x.id);if(my!==token)return;
+    const sib=a?(await list(up?.id||S.root).catch(()=>({arcs:[]}))).arcs:up?(await list(up.id)).dirs:[];if(my!==token)return;if(!l.imgs.length)return bookErr(a?'File nén này không có ảnh nào.':'Folder chưa có ảnh nào.',x,up);
+    B={id:x.id,title:x.title,up,arc:a?.arc,size:a?.size,imgs:l.imgs,next:sib[sib.findIndex(s=>s.id===x.id)+1]||null,state:l.imgs.map(()=>({})),locked:l.imgs.some(f=>f.locked)};
     const p=P[x.id];B.off=!!p?.off;cur=p?Math.min(p.i,l.imgs.length-1):0;if(p&&cur===l.imgs.length-1)cur=0;layout();pages.focus({preventScroll:true});
-  }catch(e){if(my===token)pages.replaceChildren(el('p',{textContent:why(e),style:'padding:90px 16px;text-align:center'}),el('p',{style:'text-align:center'},el('button',{className:'go',textContent:'Thử lại',onclick:()=>openBook(x,up)})))}
+    if(a&&!l.imgs[0].z)fetchImg(l.imgs[0]).then(b=>thumb(b,x.id,{n:l.imgs.length,dirs:0})).then(o=>covers.set(x.id,Promise.resolve(o))).catch(()=>{});
+  }catch(e){if(my===token&&!e?.skip)bookErr(why(e),x,up)}
 }
+function bookErr(t,x,up){say('');pages.className='';pages.replaceChildren(el('p',{textContent:t,style:'padding:90px 16px 0;text-align:center'}),el('p',{style:'display:grid;gap:14px;justify-items:center'},el('button',{className:'go',textContent:'Thử lại',onclick:()=>openBook(x,up)}),
+  ...(x.arc?[el('a',{href:'https://drive.google.com/file/d/'+encodeURIComponent(x.id)+'/view',target:'_blank',rel:'noopener',textContent:'Mở trong Drive',style:'color:#ff9aa9'})]:[])))}
 const vert=()=>S.mode==='v';
 /* tablet nằm ngang + kiểu lật trang: hai trang cạnh nhau. Bìa đứng riêng, ảnh vốn đã là trang đôi cũng đứng riêng */
 const wideQ=matchMedia('(min-width:900px) and (min-height:450px) and (orientation:landscape)'),spread=()=>!vert()&&!B.locked&&wideQ.matches;
@@ -301,7 +386,7 @@ function go(i,smooth){i=Math.max(0,Math.min(i,B.imgs.length));if(B.locked)return
   if(vert())pages.scrollTop=pages.children[i].offsetTop;else goSheet(i>=B.imgs.length?B.sheets.length:B.at[i],smooth)}
 function goSheet(k,smooth){k=Math.max(0,Math.min(k,B.sheets.length));pages.scrollTo({left:(S.mode==='rtl'?-1:1)*k*pages.clientWidth,behavior:smooth&&!matchMedia('(prefers-reduced-motion:reduce)').matches?'smooth':'instant'})}
 const hud=()=>{const s=!B.locked&&!vert()&&B.sheets[B.at[cur]];$('num').textContent=(s&&s.length>1?s[0]+1+'–'+(s[1]+1):cur+1)+' / '+B.imgs.length;$('seek').value=cur+1};
-function save(){if(!B)return;const b=B;P[b.id]={id:b.id,title:b.title,i:cur,n:b.imgs.length,t:Date.now(),root:S.root,up:b.up?.id||'',upTitle:b.up?.title||'',...(b.off&&{off:1})};local()}
+function save(){if(!B)return;const b=B;P[b.id]={id:b.id,title:b.title,i:cur,n:b.imgs.length,t:Date.now(),root:S.root,up:b.up?.id||'',upTitle:b.up?.title||'',...(b.off&&{off:1}),...(b.arc&&{arc:b.arc,size:b.size})};local()}
 /* giữ ảnh quanh trang đang đọc, bỏ ảnh ở xa cho nhẹ máy */
 function near(){const b=B;if(!b||b.locked)return;b.state.forEach((s,i)=>{const d=i-cur;if(d>=-3&&d<=6)load(b,i);else if(s.url&&(d<-8||d>12)){URL.revokeObjectURL(s.url);s.url='';s.el.replaceChildren(el('span',{className:'w',textContent:'Trang '+(i+1)}))}})}
 function load(b,i){const s=b.state[i],f=b.imgs[i];if(s.url||s.busy||s.err)return;s.busy=1;
@@ -310,7 +395,7 @@ function load(b,i){const s=b.state[i],f=b.imgs[i];if(s.url||s.busy||s.err)return
     if(B!==b||b.state[i]!==s){URL.revokeObjectURL(url);return}s.url=url;s.busy=0;
     if(vert()){const h=s.el.offsetHeight,above=s.el.offsetTop+h<=pages.scrollTop+1;s.el.style.aspectRatio=dims[f.id]=im.naturalWidth+'/'+im.naturalHeight;s.el.replaceChildren(im);if(above)pages.scrollTop+=s.el.offsetHeight-h}else{dims[f.id]=im.naturalWidth+'/'+im.naturalHeight;s.el.replaceChildren(im);if(b.two&&isWide(f)&&b.sheets[b.at[i]].length>1)layout()}
   }).catch(e=>{s.busy=0;if(e?.skip||B!==b)return;if(e?.code==='locked'){if(!b.locked){b.locked=true;layout()}return}s.err=1;
-    s.el.replaceChildren(el('span',{className:'w'},el('span',{textContent:'Trang '+(i+1)+': '+why(e)}),el('button',{className:'go',textContent:'Tải lại trang này',onclick:()=>{s.err=0;s.el.replaceChildren(el('span',{className:'w',textContent:'Đang tải…'}));load(b,i)}}),el('a',{href:'https://drive.google.com/file/d/'+encodeURIComponent(f.id)+'/view',target:'_blank',rel:'noopener',textContent:'Mở trong Drive',style:'color:#ff9aa9'})))})}
+    s.el.replaceChildren(el('span',{className:'w'},el('span',{textContent:'Trang '+(i+1)+': '+why(e)}),el('button',{className:'go',textContent:'Tải lại trang này',onclick:()=>{s.err=0;s.el.replaceChildren(el('span',{className:'w',textContent:'Đang tải…'}));load(b,i)}}),el('a',{href:'https://drive.google.com/file/d/'+encodeURIComponent(f.arc||f.id)+'/view',target:'_blank',rel:'noopener',textContent:'Mở trong Drive',style:'color:#ff9aa9'})))})}
 let raf=0;
 pages.addEventListener('scroll',()=>{if(raf||!B||B.locked)return;raf=requestAnimationFrame(()=>{raf=0;if(!B||B.locked)return;let i;
   if(vert()){const y=pages.scrollTop+pages.clientHeight*.4;let lo=0,hi=B.imgs.length-1;while(lo<hi){const m=lo+hi+1>>1;if(B.state[m].el.offsetTop<=y)lo=m;else hi=m-1}i=lo;if(pages.scrollTop+pages.clientHeight>=pages.scrollHeight-150)i=B.imgs.length-1}
@@ -319,7 +404,7 @@ pages.addEventListener('scroll',()=>{if(raf||!B||B.locked)return;raf=requestAnim
 /* chỉ dàn lại khi bề ngang đổi (xoay máy, chia đôi màn hình); thanh địa chỉ co giãn thì bỏ qua để không giật trang */
 let lastW=innerWidth;addEventListener('resize',()=>{if(!B||B.locked)return;const w=innerWidth!==lastW;lastW=innerWidth;if(B.two!==spread()){unzoom();layout()}else if(w&&!zoomed)go(cur)});
 $('shift').onclick=()=>{if(!B)return;B.off=!B.off;layout();save()};
-function shut(){if($('rd').hidden)return;clearTimeout(tm);if(B){save();B.state.forEach(s=>s.url&&URL.revokeObjectURL(s.url))}B=null;token++;unzoom();pages.replaceChildren();$('rd').hidden=true;document.body.style.overflow='';note('');draw()}
+function shut(){if($('rd').hidden)return;clearTimeout(tm);if(B){save();B.state.forEach(s=>s.url&&URL.revokeObjectURL(s.url))}B=null;token++;dropW();unzoom();pages.replaceChildren();$('rd').hidden=true;document.body.style.overflow='';note('');draw()}
 function closeBook(){if(location.hash==='#doc')history.replaceState(null,'','#');shut()}
 addEventListener('hashchange',()=>{if(location.hash!=='#doc')shut()});
 addEventListener('pagehide',()=>B&&save());document.addEventListener('visibilitychange',()=>document.hidden&&B&&save());
