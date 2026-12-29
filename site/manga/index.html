@@ -53,7 +53,7 @@ main{max-width:1240px;margin:auto;padding:calc(18px + var(--t)) max(16px,env(saf
 <style>
 /* thể loại */
 #cats{display:flex;margin-bottom:12px;border:1px solid var(--line);border-radius:26px;background:var(--glass);box-shadow:0 2px 10px #0000000d;overflow:hidden}
-#tabs{flex:1;display:flex;padding:4px 0 4px 4px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}#tabs::-webkit-scrollbar{display:none}#tabs{-webkit-mask:linear-gradient(90deg,#000 calc(100% - 22px),#0000);mask:linear-gradient(90deg,#000 calc(100% - 22px),#0000);padding-right:18px}
+#cats.none{width:fit-content}#tabs{flex:1;display:flex;padding:4px 0 4px 4px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}#tabs::-webkit-scrollbar{display:none}#tabs{-webkit-mask:linear-gradient(90deg,#000 calc(100% - 22px),#0000);mask:linear-gradient(90deg,#000 calc(100% - 22px),#0000);padding-right:18px}
 #cats button{flex:none;padding:0 16px;border-radius:22px;background:none;color:var(--dim);font-weight:500;white-space:nowrap}#tabs [aria-pressed=true]{background:var(--soft);color:var(--ink)}
 #cats>button{display:flex;align-items:center;gap:6px;padding:0 13px;height:52px;border-radius:0;color:var(--ink)}#cats>button+button:not([hidden]){padding-left:4px}#cats svg{width:21px;height:21px}
 .tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}.tools select{border-radius:22px;padding:0 14px;background:var(--glass)}@media(max-width:350px){.tools select{padding:0 8px;font-size:15px}}
@@ -340,13 +340,13 @@ $('view').onchange=e=>{S.view=e.target.value;saveS();look()};addEventListener('r
 const prog=id=>P[id]||Object.values(P).filter(p=>p.up===id).sort((a,b)=>b.t-a.t)[0];
 const CLOCK=()=>{const t=el('template');t.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>';return t.content.firstChild};
 const finding=on=>{$('find').hidden=!on;for(const k of['name','sr'])$(k).hidden=on;if(!on)$('q').value=''};
-/* ---- thể loại do người đọc tự đặt, lưu trên máy này: C=[{k,n,ids}]; E = bản nháp khi đang sửa ---- */
+/* ---- thể loại do người đọc tự đặt (không chọn cái nào = cả tủ), lưu trên máy này: C=[{k,n,ids}]; E = bản nháp khi đang sửa ---- */
 let C=[],E=null;try{C=JSON.parse(ls('c')||'[]')}catch{}
 const inCat=()=>C.find(c=>c.k===S.cat);
 function tabs(){
   const now=inCat();$('cats').hidden=!!parent||!!E;$('ced').hidden=!now;$('cadd').lastElementChild.hidden=C.length>0;
-  $('tabs').replaceChildren(...[{n:'Tất cả'},...C].map(c=>{const b=el('button',{textContent:c.n,onclick:()=>{S.cat=c.k;saveS();draw();scrollTo(0,0)}});b.setAttribute('aria-pressed',c.k===now?.k);return b}));
-  const t=$('tabs'),on=t.querySelector('[aria-pressed=true]');t.scrollLeft=on.offsetLeft-t.offsetLeft-(t.clientWidth-on.offsetWidth)/2}
+  $('tabs').replaceChildren(...C.map(c=>{const b=el('button',{textContent:c.n,onclick:()=>{S.cat=c===now?undefined:c.k;saveS();draw();scrollTo(0,0)}});b.setAttribute('aria-pressed',c===now);return b}));
+  const t=$('tabs'),on=t.querySelector('[aria-pressed=true]');t.hidden=!C.length;$('cats').classList.toggle('none',!C.length);if(on)t.scrollLeft=on.offsetLeft-t.offsetLeft-(t.clientWidth-on.offsetWidth)/2}
 function tip(t,bad){$('tip').hidden=!t;$('tip').textContent=t||'';$('tip').className=bad?'bad':''}
 function count(){$('eok').textContent=E.ids.size?`Xong (${E.ids.size})`:'Xong'}
 function edit(c){
@@ -356,7 +356,7 @@ function endEdit(){E=null;for(const k of['name','sr','nav'])$(k).hidden=false;$(
 const saveC=()=>ls('c',JSON.stringify(C));
 $('cadd').onclick=()=>edit();$('ced').onclick=()=>edit(inCat());$('eno').onclick=endEdit;
 const HOW='Chạm vào bìa để thêm hoặc bỏ truyện, rồi bấm Xong.';$('cname').oninput=()=>tip(HOW);$('cname').onkeydown=e=>{if(e.key==='Enter')$('cname').blur();if(e.key==='Escape')endEdit()};
-$('eok').onclick=()=>{const n=$('cname').value.trim(),bad=!n?'Bạn chưa đặt tên thể loại.':C.some(c=>c!==E.c&&plain(c.n)===plain(n))||plain(n)===plain('Tất cả')?'Đã có thể loại tên này.':'';
+$('eok').onclick=()=>{const n=$('cname').value.trim(),bad=!n?'Bạn chưa đặt tên thể loại.':C.some(c=>c!==E.c&&plain(c.n)===plain(n))?'Đã có thể loại tên này.':'';
   if(bad){tip(bad,true);scrollTo(0,0);$('cname').focus();return}
   if(E.c)Object.assign(E.c,{n,ids:[...E.ids]});else{const c={k:Date.now().toString(36),n,ids:[...E.ids]};C.push(c);S.cat=c.k;saveS()}saveC();endEdit()};
 $('edel').onclick=()=>{if(!confirm(`Xoá thể loại "${E.c.n}"? Truyện vẫn còn nguyên trong tủ.`))return;C=C.filter(c=>c!==E.c);S.cat=undefined;saveS();saveC();endEdit()};
@@ -399,7 +399,7 @@ $('cancel').onclick=()=>show('lib');
 $('switch').onclick=()=>{for(const k of['tok','in','hint'])ls(k,null);askLogin()};
 $('aform').onsubmit=e=>{e.preventDefault();if(!cid()){const v=$('cid').value.trim();if(!/^[\w-]+\.apps\.googleusercontent\.com$/.test(v)){$('autherr').textContent='Client ID có dạng 1234-abc.apps.googleusercontent.com';return}ls('cid',v)}login('select_account')};
 $('reload').onclick=()=>{for(const k in lists)delete lists[k];covers.clear();const up=parent;if(up){const g=++gen;note('Đang làm mới…');list(up.id,true).then(l=>{if(g!==gen)return;items=shelf(l,up);note('');draw()},e=>g===gen&&note(why(e),()=>$('reload').click()))}else start(true)};
-$('up').onclick=()=>start();$('home').onclick=()=>{if(!$('find').hidden)finding(false);if(parent)start();else draw();scrollTo(0,0)};
+$('up').onclick=()=>start();$('home').onclick=()=>{if(!$('find').hidden)finding(false);if(S.cat){S.cat=undefined;saveS()}if(parent)start();else draw();scrollTo(0,0)};
 $('sr').onclick=()=>{finding(true);$('q').focus()};$('qx').onclick=()=>{finding(false);draw();$('sr').focus()};$('q').oninput=draw;$('q').onkeydown=e=>{if(e.key==='Escape')$('qx').click();if(e.key==='Enter')$('q').blur()};
 $('sort').onchange=e=>{S.sort=e.target.value;saveS();draw()};
 
