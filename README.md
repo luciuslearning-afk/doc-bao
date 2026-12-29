@@ -50,7 +50,7 @@ Web app đọc truyện từ một folder Google Drive riêng tư, đăng tại 
 
 Truyện có thể là folder ảnh hoặc file nén. CBZ/ZIP đọc từng trang, không tải cả file; CBR/RAR, CB7/7Z, CBT/TAR (kể cả .tar.gz, .bz2, .xz) phải tải cả file rồi giải nén trên máy bằng 7-Zip (`site/manga/lib/`, lấy từ gói npm `7z-wasm` 1.2.0, giấy phép LGPL + unRAR).
 
-**Thể loại:** bấm + ở hàng trên cùng, đặt tên rồi chạm vào các bìa muốn cho vào. Thể loại lưu trên từng máy, không ghi gì lên Drive.
+**Thể loại:** bấm + ở hàng trên cùng, đặt tên rồi chạm vào các bìa muốn cho vào. Mỗi truyện chỉ ở một thể loại, chưa xếp thì nằm ở Default; ô tìm kiếm tìm trong mọi thể loại. Thể loại lưu trên từng máy, không ghi gì lên Drive.
 
 **Bong bóng:** bật nút này rồi chạm vào bong bóng thoại, chỉ bong bóng đó nổi to lên. Bật thêm **Kế tiếp** thì chạm tiếp là sang bong bóng kế: đọc hết khung tranh này mới sang khung kế, hết trang thì sang trang. Nút − và + chỉnh mức phóng. AI chạy trên máy (`site/manga/lib/ai/`, xem `NOTICE.txt`), ảnh không gửi đi đâu.
 
